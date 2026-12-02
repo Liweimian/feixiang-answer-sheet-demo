@@ -8,6 +8,7 @@ import { defaultAnswerSheetDocument } from '../data/answerSheetTemplates'
 import { cloneHeaderLayout, instantiateHeaderTemplate } from '../data/headerTemplates'
 import { rulePacks } from '../data/mockPaper'
 import { autoFixBlocks, buildPreflightChecks } from '../features/answer-sheet/preflight'
+import { downloadAnswerSheetPdf } from '../features/answer-sheet/downloadPdf'
 import { downloadAnnotatedAnswerSheet } from '../features/answer-sheet/export'
 import {
   consolidateBlocks,
@@ -109,6 +110,9 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const [savedAt, setSavedAt] = useState('刚刚')
   const [preflightOpen, setPreflightOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const studioRef = useRef<HTMLDivElement>(null)
+  const downloadingRef = useRef(false)
+  const [downloading, setDownloading] = useState(false)
   const [printDocument, setPrintDocument] = useState<AnswerSheetDocument>()
   const [questionGroupOpen, setQuestionGroupOpen] = useState(false)
   const [batchGroupOpen, setBatchGroupOpen] = useState(false)
@@ -880,9 +884,30 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   }
 
 
+  const downloadPdf = async () => {
+    if (downloadingRef.current) return
+    const pages = studioRef.current?.querySelector<HTMLElement>('.print-pages')
+    if (!pages) {
+      MetisMessage.error('答题卡页面尚未就绪，请稍后重试')
+      return
+    }
+
+    downloadingRef.current = true
+    setDownloading(true)
+    try {
+      await downloadAnswerSheetPdf(pages, paper.title)
+    } catch (error) {
+      console.error('Answer sheet PDF export failed', error)
+      MetisMessage.error('PDF 下载失败，请重试')
+    } finally {
+      downloadingRef.current = false
+      setDownloading(false)
+    }
+  }
+
   return (
     <>
-      <div className="studio-body stage-editor">
+      <div className="studio-body stage-editor" ref={studioRef}>
         {questionGroupBatchResult?.after === document && questionGroupBatchResult.removedCount && <div className="question-delete-feedback">
           <span role="status">已删除 {questionGroupBatchResult.removedCount} 道题</span>
           <button type="button" onClick={() => {
@@ -927,9 +952,8 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onRedo={redo}
               onSave={() => void saveNow()}
               onPreflight={() => setPreflightOpen(true)}
-              onPrint={() => {
-                printSnapshot(document)
-              }}
+              downloading={downloading}
+              onDownload={() => void downloadPdf()}
               onDownloadAnnotated={() => {
                 downloadAnnotatedAnswerSheet(document, draftVersion)
                 MetisMessage.success('已下载带批改痕迹版，可在浏览器中继续打印为 PDF')

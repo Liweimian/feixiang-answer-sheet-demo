@@ -1532,6 +1532,18 @@
   :root { --fx_editor_outline: 268px; --fx_editor_inspector: 312px; }
 }
 
+/* The print and PDF export paths share the same paper dimensions. */
+.print-pages.pdf-export-pages { display: block; position: absolute; top: 0; left: -200vw; pointer-events: none; }
+.pdf-export-pages :is(.fx-sider, .studio-header, .editor-toolbar, .question-outline, .inspector-panel, .answer-sheet-config, .canvas-toolbar, .review-toggle, .review-stage-one, .editor-workbench-wrap > [class*='alert'], .paper-title-edit > span, .paper-page-badge, .canvas-selection-toolbar, .block-drag-handle, .block-select-toggle, .block-resize-handle, .forbidden-text-resize-handle, .floating-object-tools, .floating-object-resize, .floating-object-drag, .block-floating-tools, .block-module-tools, .block-settings-popover, .inline-slot-editor, .module-insert-menu, .block-border-menu, .header-module-label, .header-resize-handle, .header-hide-action, .header-row-insert, .header-row-delete, .header-digit-control, .header-number-digit-control, .daily-hide-action, .hidden-header-items-control, .header-template-badge, .print-hidden) { display: none !important; }
+.pdf-export-pages .answer-rich-editor:empty::before { content: none; }
+.print-pages .header-module { outline: 0; box-shadow: none; }
+.print-pages .answer-paper { display: block; box-sizing: border-box; margin: 0; border: 0; box-shadow: none; transform: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.print-pages .paper-size-a4 { page: sheet-a4; width: 210mm; height: 297mm; min-height: 297mm; }
+.print-pages .paper-size-a3 { page: sheet-a3; width: 420mm; height: 297mm; min-height: 297mm; }
+.print-pages .paper-size-8k { page: sheet-8k; width: 270mm; height: 390mm; min-height: 390mm; }
+.print-pages .paper-size-16k { page: sheet-16k; width: 195mm; height: 270mm; min-height: 270mm; }
+.print-pages .answer-block { outline: 0; box-shadow: none; }
+
 @media print {
   @page { size: A4 portrait; margin: 0; }
   @page sheet-a4 { size: A4 portrait; margin: 0; }
@@ -1541,7 +1553,6 @@
   html, body, #root { width: auto; min-width: 0; margin: 0; padding: 0; background: #fff; }
   .fx-sider, .studio-header, .editor-toolbar, .question-outline, .inspector-panel, .answer-sheet-config, .canvas-toolbar, .review-toggle, .review-stage-one, .editor-workbench-wrap > [class*='alert'], .paper-title-edit > span, .paper-page-badge, .canvas-selection-toolbar, .block-drag-handle, .block-select-toggle, .block-resize-handle, .forbidden-text-resize-handle, .floating-object-tools, .floating-object-resize, .floating-object-drag, .block-floating-tools, .block-module-tools, .block-settings-popover, .inline-slot-editor, .module-insert-menu, .block-border-menu, .header-module-label, .header-resize-handle, .header-hide-action, .header-row-insert, .header-row-delete, .header-digit-control, .header-number-digit-control, .daily-hide-action, .hidden-header-items-control, .header-template-badge, .print-hidden { display: none !important; }
   .answer-rich-editor:empty::before { content: none; }
-  .print-pages .header-module { outline: 0; box-shadow: none; }
   .fx-content, .answer-sheet-app.is-review .fx-content { margin: 0; }
   .fx-zoom-area { zoom: 1 !important; }
   .studio-body, .studio-body.stage-editor { height: auto; min-height: 0; padding: 0; overflow: visible; }
@@ -1549,12 +1560,7 @@
   .answer-canvas { border: 0; box-shadow: none; }
   .paper-viewport { display: none !important; }
   .print-pages { display: block; }
-  .print-pages .answer-paper { display: block; box-sizing: border-box; margin: 0; border: 0; box-shadow: none; transform: none; break-after: page; page-break-after: always; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .print-pages .paper-size-a4 { page: sheet-a4; width: 210mm; height: 297mm; min-height: 297mm; }
-  .print-pages .paper-size-a3 { page: sheet-a3; width: 420mm; height: 297mm; min-height: 297mm; }
-  .print-pages .paper-size-8k { page: sheet-8k; width: 270mm; height: 390mm; min-height: 390mm; }
-  .print-pages .paper-size-16k { page: sheet-16k; width: 195mm; height: 270mm; min-height: 270mm; }
-  .print-pages .answer-paper:last-child { break-after: auto; page-break-after: auto; }
+  .print-pages .answer-paper:not(:last-child) { break-after: page; }
   .print-pages .answer-block { outline: 0; box-shadow: none; }
 }
 

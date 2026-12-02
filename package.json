@@ -12,6 +12,8 @@
   "dependencies": {
     "@yuanfudao/metis-web-component": "3.11.14",
     "buffer": "^6.0.3",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
     "lucide-react": "0.468.0",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.5.438",
