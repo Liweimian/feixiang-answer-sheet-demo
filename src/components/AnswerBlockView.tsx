@@ -1,8 +1,9 @@
+import { useStructureLock } from '../features/answer-sheet/structureLock'
 import { InlineQuestionNumber } from './InlineQuestionNumber'
-import { editableQuestionGroup, MAX_CHOICE_OPTIONS } from '../features/answer-sheet/directQuestionEdit'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { editableQuestionGroup, MAX_CHOICE_OPTIONS, MIN_CHOICE_OPTIONS } from '../features/answer-sheet/directQuestionEdit'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { MetisInput, MetisInputNumber, MetisRadio, MetisSelect } from '@yuanfudao/metis-web-component'
-import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, GripVertical, Image, Italic, LockKeyhole, MoreHorizontal, Omega, Pencil, Plus, Redo2, Scissors, Square, SquareDashed, Sigma, Table2, Trash2, Underline, Undo2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, GripVertical, Image, Italic, ListPlus, LockKeyhole, MoreHorizontal, Omega, Pencil, Plus, Redo2, Scissors, Square, SquareDashed, Sigma, Table2, Trash2, Underline, Undo2 } from 'lucide-react'
 import { isQuestionBlockKind, type AnswerBlock, type AnswerBlockKind, type ContentElement, type FillSlotSetting, type FillSlotStyle, type FloatingContentObject, type ObjectiveSortMode, type SubquestionNumberStyle } from '../features/answer-sheet/types'
 import { formatQuestionRange, questionNumbers } from '../features/answer-sheet/range'
 
@@ -39,7 +40,7 @@ interface AnswerBlockViewProps {
 }
 
 function objectiveOptions(mode: AnswerBlock['objectiveMode'], count: number) {
-  return mode === 'judge' ? ['T', 'F'] : Array.from({ length: count }, (_, index) => String.fromCharCode(65 + index))
+  return mode === 'judge' ? ['√', '×'] : Array.from({ length: count }, (_, index) => String.fromCharCode(65 + index))
 }
 
 function ObjectiveGrid({ block, compact = false, sortMode = 'number-horizontal-option-horizontal', merged = true }: { block: AnswerBlock; compact?: boolean; sortMode?: ObjectiveSortMode; merged?: boolean }) {
@@ -133,9 +134,20 @@ function questionScore(block: AnswerBlock, key: string) {
   return Number((block.score / keys.length).toFixed(2))
 }
 
+const QuestionScoreEditContext = createContext<((scoreKey: string, score: number) => void) | null>(null)
+
 function QuestionScore({ block, scoreKey }: { block: AnswerBlock; scoreKey: string }) {
   const score = questionScore(block, scoreKey)
-  return score === undefined ? null : <small className="question-unit-score">（{score}分）</small>
+  const onScoreChange = useContext(QuestionScoreEditContext)
+  const [editing, setEditing] = useState(false)
+  if (score === undefined) return null
+  return <small className="question-unit-score" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>（{onScoreChange
+    ? editing ? <input type="number" min={0} max={300} step={0.01} defaultValue={score} autoFocus aria-label={`修改第${scoreKey}题分值`}
+      onFocus={(event) => event.currentTarget.select()}
+      onBlur={(event) => { if (event.currentTarget.validity.valid && Number.isFinite(event.currentTarget.valueAsNumber) && event.currentTarget.valueAsNumber !== score) onScoreChange(scoreKey, event.currentTarget.valueAsNumber); setEditing(false) }}
+      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = String(score); event.currentTarget.blur() } }} />
+      : <button type="button" title="点击修改分值" aria-label={`修改第${scoreKey}题分值，当前${score}分`} onClick={() => setEditing(true)}>{score}</button>
+    : score}分）</small>
 }
 
 function escapeAnswerText(value: string) {
@@ -538,6 +550,7 @@ function ScoreBox({ block, enabled, style = 'handwrite', allowHalfScore = false 
 }
 
 export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLeft = false, selected, multiSelected = false, locked = false, onSelect, onTitleCommit, onMoveCommit, onResizeCommit, onToggleContent, questionSelection, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onDeleteBlock, onUndo, onRedo, questionAnswer = false, questionContext, objectiveSortMode = 'number-horizontal-option-horizontal', objectiveMerge = true, subjectiveAnswerStyle = 'lines', subjectiveLineHeight = 16, subjectiveManualGrading = false, manualScoreStyle = 'handwrite', allowHalfScore = false }: AnswerBlockViewProps) {
+  const structureLocked = useStructureLock()
   const blockRef = useRef<HTMLDivElement | null>(null)
   const [resizeHeight, setResizeHeight] = useState(block.height)
   const [draftLayout, setDraftLayout] = useState(layout)
@@ -1016,8 +1029,11 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   const [structureAnchor, setStructureAnchor] = useState({ top: 0, left: 0 })
   const structureSubTarget = questionSelection?.subIndex ?? null
   const structureTarget = questionSelection?.number ?? null
+  const [showQuestionDetails, setShowQuestionDetails] = useState(structureLocked)
+  useEffect(() => setShowQuestionDetails(structureLocked), [structureTarget, structureSubTarget, structureLocked])
   const structureItem = structureTarget === null ? undefined : editableQuestionGroup(block).items.find((item) => item.number === structureTarget)
   const isChoiceQuestion = block.kind === 'objective' && block.objectiveMode !== 'judge' && block.questionGroupDraft?.type !== 'judge'
+  const selectedOptionCount = structureSubTarget === null ? structureItem?.optionCount : structureItem?.subquestionOptionCounts?.[structureSubTarget] ?? structureItem?.optionCount
   const subquestionCount = structureItem?.subquestionCount ?? 0
   const editableRows = subquestionCount ? Array.from({ length: subquestionCount }, (_, index) => index) : [undefined]
   const [pendingRowDelete, setPendingRowDelete] = useState<{ number: number; count: number; before: AnswerBlock }>()
@@ -1059,6 +1075,12 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   const blankAnswerHtml = hasEditableBlankStructure ? (block.answerRichText === undefined ? defaultBlankAnswerHtml(block) : joinLegacyBlankAnswerRows(block.answerRichText)) : (block.answerRichText ?? '')
 
   return (
+    <QuestionScoreEditContext.Provider value={onQuestionAction && !locked ? (scoreKey, score) => {
+      const [number, slot] = scoreKey.split('.').map(Number)
+      const group = editableQuestionGroup(block)
+      const item = group.items.find((entry) => entry.number === number)
+      onQuestionAction(number, group.type === 'fill' && slot && !item?.subquestionCount ? 'slot-score' : 'score', score, slot ? slot - 1 : undefined)
+    } : null}>
     <div
       ref={blockRef}
       className={`answer-block kind-${block.kind} ${isPlainBlankRegion ? 'plain-blank-region' : ''} ${hasEditableBlankStructure ? 'has-editable-blank-structure' : ''} ${seamlessTop ? 'seamless-top' : ''} ${seamlessLeft ? 'seamless-left' : ''} ${block.contentElements?.includes('table') ? 'has-content-table' : ''} ${!borderTopVisible ? 'no-border-top' : ''} ${!borderBottomVisible ? 'no-border-bottom' : ''} ${!headerDividerVisible ? 'no-heading-divider' : ''} ${block.userInserted ? 'user-inserted' : ''} ${selected ? 'selected' : ''} ${multiSelected ? 'multi-selected' : ''}`}
@@ -1091,22 +1113,30 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
       tabIndex={0}
       aria-label={`编辑${block.title}`}
     >
-      {selected && structureTarget !== null && onQuestionAction && <div className="question-structure-tools" style={{ top: structureAnchor.top, left: structureAnchor.left }} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      {selected && structureTarget !== null && onQuestionAction && <div className={`question-structure-tools ${showQuestionDetails && !structureLocked ? '' : 'is-compact'} ${structureLocked ? 'is-score-only' : ''}`} style={{ top: structureAnchor.top, left: structureAnchor.left }} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         <div className="question-structure-toolbar-head">
-          <strong>第 {structureTarget} 题{structureSubTarget !== null ? `（${structureSubTarget + 1}）` : ''}</strong>
+          {structureLocked ? <strong>{structureTarget}{structureSubTarget !== null ? `（${structureSubTarget + 1}）` : '.'}</strong> : <button type="button" className="question-structure-detail-toggle" aria-expanded={showQuestionDetails} title="编辑本题选项、分值等参数" onClick={() => setShowQuestionDetails((open) => !open)}>{structureTarget}{structureSubTarget !== null ? `（${structureSubTarget + 1}）` : '.'}<ChevronDown size={13} /></button>}
+          {structureLocked && <InlineQuestionNumber value={structureSubTarget === null ? structureItem?.score : structureItem?.subquestionScores?.[structureSubTarget]} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.01} onCommit={(score) => onQuestionAction(structureTarget, 'score', score, structureSubTarget ?? undefined)} />}
           <div className="question-structure-title-actions">
-            <button type="button" className="question-structure-add" onClick={() => onQuestionAction(structureTarget, 'add-subquestion')}><Plus size={13} /> 添加小题</button>
-            <button type="button" className="question-structure-row-delete" aria-label={`删除第 ${structureTarget} 题`} title="删除本题" onClick={() => onQuestionAction(structureTarget, 'delete')}><Trash2 size={14} /><span>删除</span></button>
+            {!structureLocked && <>
+              <button type="button" className="question-structure-add question-option-action" aria-label={`在第 ${structureTarget} 题后插入一道题`} data-tooltip={`在第 ${structureTarget} 题后插入一道题`} onClick={() => onQuestionAction(structureTarget, 'insert-after')}><Plus size={16} /></button>
+              <button type="button" className="question-structure-add question-option-action" aria-label="题内添加小题" data-tooltip="题内添加小题" onClick={() => { onQuestionAction(structureTarget, 'add-subquestion'); setShowQuestionDetails(true) }}><ListPlus size={16} /></button>
+              {isChoiceQuestion && <>
+                <button type="button" className="question-structure-add question-option-action" disabled={(selectedOptionCount ?? 4) >= MAX_CHOICE_OPTIONS} aria-label="增加一个选项" data-tooltip="增加一个选项：A–D 变为 A–E" onClick={() => onQuestionAction(structureTarget, 'add-option', structureSubTarget ?? undefined)}><span className="question-option-action-icon" aria-hidden="true">[A]<b>＋</b></span></button>
+                <button type="button" className="question-structure-add question-option-action" disabled={(selectedOptionCount ?? 4) <= MIN_CHOICE_OPTIONS} aria-label="减少一个选项" data-tooltip="减少一个选项：A–D 变为 A–C" onClick={() => onQuestionAction(structureTarget, 'remove-option', structureSubTarget ?? undefined)}><span className="question-option-action-icon" aria-hidden="true">[A]<b>−</b></span></button>
+              </>}
+              <button type="button" className="question-structure-row-delete" aria-label={`删除第 ${structureTarget} 题`} title="删除本题（可撤销）" onClick={() => onQuestionAction(structureTarget, 'delete')}><Trash2 size={16} /></button>
+            </>}
             <button type="button" aria-label="关闭题目操作" onClick={() => onQuestionAction(undefined, 'clear')}>×</button>
           </div>
         </div>
-        {deletedRow?.number === structureTarget && deletedRow.after === block && onUndo && <div className="question-structure-toolbar-actions">
+        {showQuestionDetails && !structureLocked && deletedRow?.number === structureTarget && deletedRow.after === block && onUndo && <div className="question-structure-toolbar-actions">
           <button type="button" className="question-structure-undo" onClick={() => {
             setDeletedRow(undefined)
             onUndo()
           }}><Undo2 size={13} /> 撤销删除</button>
         </div>}
-        <div className="question-structure-rows">
+        {showQuestionDetails && !structureLocked && <div className="question-structure-rows">
           {editableRows.map((index) => {
             const score = index === undefined ? structureItem?.score ?? 0 : structureItem?.subquestionScores?.[index] ?? (structureItem?.score ?? 0) / subquestionCount
             const options = (index === undefined ? undefined : structureItem?.subquestionOptionCounts?.[index]) ?? structureItem?.optionCount ?? block.optionCount ?? 4
@@ -1116,8 +1146,22 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             return <div key={index ?? 'whole'} className={`question-structure-row ${index !== undefined && index === structureSubTarget ? 'is-current' : ''}`}>
               {index !== undefined && <strong>（{index + 1}）</strong>}
               <div className="question-structure-toolbar-fields">
+                {index !== undefined && block.questionGroupDraft?.type === 'comprehensive' && <select
+                  className="question-structure-part-type"
+                  aria-label={`第${structureTarget}题第${index + 1}小题题型`}
+                  value={structureItem?.subquestionTypes?.[index] ?? ''}
+                  onChange={(event) => onQuestionAction(structureTarget, `subquestion-type:${event.currentTarget.value}`, undefined, index)}
+                >
+                  <option value="" disabled>选择题型</option>
+                  <option value="single">单选题</option>
+                  <option value="multiple">多选题</option>
+                  <option value="judge">判断题</option>
+                  <option value="fill">填空题</option>
+                  <option value="solution">解答题</option>
+                  {(structureItem?.subquestionTypes?.[index] === 'essay') && <option value="essay">作文题</option>}
+                </select>}
                 {[
-                  ...(isChoiceQuestion ? [{ title: '选项数', value: options, action: 'option-count', unit: '个选项', min: 4, max: MAX_CHOICE_OPTIONS, step: 1 }] : []),
+                  ...(isChoiceQuestion ? [{ title: '选项数', value: options, action: 'option-count', unit: '个选项', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 }] : []),
                   { title: '分值', value: score, action: 'score', unit: '分', min: 0, step: 0.01 },
                   ...(block.objectiveMode === 'multiple' ? [{ title: '少选得分', value: partial, action: 'partial-score', unit: '分（少选）', min: 0, max: score, step: 0.01 }] : []),
                   ...(isFillAnswerBlock ? [{ title: '空数', value: blanks, action: 'blank-count', unit: '个', min: 1, max: 20, step: 1 }] : []),
@@ -1142,13 +1186,12 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
                 }}><Trash2 size={14} /></button>}
             </div>
           })}
-        </div>
-        <div className="question-structure-toolbar-footer">
+        </div>}
+        {showQuestionDetails && !structureLocked && <div className="question-structure-toolbar-footer">
           <button type="button" className="question-structure-confirm" onClick={() => onQuestionAction(undefined, 'clear')}>确定</button>
-        </div>
+        </div>}
       </div>}
       <span className="block-drag-handle" aria-label={`自由拖动${block.title}`} role="button" tabIndex={0} onPointerDown={beginMove}><GripVertical size={13} /></span>
-      <button type="button" className="block-select-toggle" title="选择模块，可与其他模块合并" aria-label={`${multiSelected ? '取消选择' : '选择'}${block.title}`} aria-pressed={multiSelected} onClick={(event) => { event.stopPropagation(); onSelect(true) }}>{multiSelected ? '✓' : ''}</button>
       {selected && structureTarget === null && (block.kind !== 'objective' || block.mergedParts?.length) && (
         <div className="block-floating-tools" onClick={(event) => event.stopPropagation()}>
           {block.kind !== 'objective' && onToggleContent && <>
@@ -1172,9 +1215,8 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
       {(onInsertAfter || onUpdateBlock) && (
         <div className="block-module-tools" style={structureTarget !== null ? { display: 'none' } : undefined} onClick={(event) => event.stopPropagation()}>
           {block.mergedParts?.length && onSplitMerged ? <button type="button" onClick={(event) => { event.stopPropagation(); onSplitMerged() }}><Scissors size={11} /> 分割</button> : null}
-          {onQuestionAction && isQuestionBlockKind(block.kind) && <button type="button" onClick={() => onQuestionAction(undefined, 'edit')}>题目结构</button>}
           {hasAnswerSettings && <button type="button" aria-expanded={settingsPanel === 'answer'} onClick={() => { setActiveSlotKey(null); openAnswerSettings() }}>作答设置</button>}
-          {canEditSlotNumbers && <button type="button" aria-expanded={settingsPanel === 'subquestion'} onClick={() => { openAnswerSettings(); setSettingsPanel('subquestion') }}>题号设置</button>}
+          {!structureLocked && canEditSlotNumbers && <button type="button" aria-expanded={settingsPanel === 'subquestion'} onClick={() => { openAnswerSettings(); setSettingsPanel('subquestion') }}>题号设置</button>}
           {onInsertAfter && <button type="button" aria-expanded={settingsPanel === 'insert'} onClick={() => setSettingsPanel('insert')}><Plus size={11} /> 插入 <ChevronDown size={11} /></button>}
           {onUpdateBlock && <>
             <span className="module-tool-divider" />
@@ -1184,7 +1226,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
               title="设置上下横向边线"
               onClick={() => setSettingsPanel(settingsPanel === 'border' ? null : 'border')}
             >{borderTopVisible && borderBottomVisible ? <Square size={11} /> : <SquareDashed size={11} />} 边框 <ChevronDown size={10} /></button>
-            {onDeleteBlock && <button type="button" className="danger" title="删除插入内容（可撤销）" onClick={onDeleteBlock}><Trash2 size={11} /> 删除</button>}
+            {!structureLocked && onDeleteBlock && <button type="button" className="danger" title="删除插入内容（可撤销）" onClick={onDeleteBlock}><Trash2 size={11} /> 删除</button>}
           </>}
         </div>
       )}
@@ -1488,7 +1530,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
         // moves the caret back to the beginning of the answer area.
       } : undefined} onBlur={selected || effectiveSubjectiveStyle === 'blank' ? commitAnswerRichText : undefined} dangerouslySetInnerHTML={{ __html: blankAnswerHtml }} />}
       {!!block.floatingObjects?.length && <FloatingContentObjects objects={block.floatingObjects} selectedId={selectedFloatingId} locked={locked} onSelect={setSelectedFloatingId} onChange={(floatingObjects) => onUpdateBlock?.({ floatingObjects })} />}
-      {!locked && onResizeCommit && <button type="button" className="block-resize-handle" aria-label={`调整${block.title}宽度和高度`} onPointerDown={beginResize} onClick={(event) => event.stopPropagation()} />}
     </div>
+    </QuestionScoreEditContext.Provider>
   )
 }

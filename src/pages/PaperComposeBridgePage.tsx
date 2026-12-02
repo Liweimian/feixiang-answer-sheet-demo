@@ -54,6 +54,36 @@ export function PaperComposeBridgePage({ onGenerateAnswerSheet, onBack }: PaperC
           width: 254px !important;
           box-sizing: border-box !important;
         }
+        .answer-sheet-generate-hint {
+          position: relative !important;
+          overflow: visible !important;
+        }
+        .answer-sheet-generate-layer {
+          position: relative !important;
+          z-index: 1000 !important;
+          overflow: visible !important;
+        }
+        .answer-sheet-generate-hint::after {
+          content: '👆';
+          position: absolute;
+          right: 8px;
+          bottom: -72px;
+          z-index: 2;
+          font-size: 68px;
+          line-height: 1;
+          pointer-events: none;
+          filter: drop-shadow(0 2px 2px rgba(36, 34, 70, .22));
+          transform-origin: 50% 10%;
+          animation: answer-sheet-hint-tap 2.2s ease-in-out infinite;
+        }
+        @keyframes answer-sheet-hint-tap {
+          0%, 48%, 100% { transform: translateY(0) scale(1); }
+          55%, 67% { transform: translateY(-8px) scale(.88); }
+          75% { transform: translateY(0) scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .answer-sheet-generate-hint::after { animation: none; }
+        }
       `
       frameDocument.head.appendChild(layoutStyle)
     }
@@ -64,11 +94,16 @@ export function PaperComposeBridgePage({ onGenerateAnswerSheet, onBack }: PaperC
       button.disabled = false
       button.removeAttribute('disabled')
       button.setAttribute('aria-label', '生成答题卡并进入编辑器')
+      button.classList.add('answer-sheet-generate-hint')
+      button.closest<HTMLElement>('[class*="index_header-wrapper"]')?.classList.add('answer-sheet-generate-layer')
+      button.onclick = null
+      if (button.dataset.answerSheetGenerateBound) return
+      button.dataset.answerSheetGenerateBound = 'true'
       button.addEventListener('click', (event) => {
         event.preventDefault()
         event.stopPropagation()
         onGenerateAnswerSheet()
-      }, { capture: true, once: true })
+      }, { capture: true })
     })
     const returnTargets = [
       frameDocument.querySelector<HTMLElement>('.md-page-header-back'),

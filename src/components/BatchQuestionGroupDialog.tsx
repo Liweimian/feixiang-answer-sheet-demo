@@ -6,6 +6,7 @@ import { createEntityId } from '../features/answer-sheet/ids'
 import { QuestionStructurePanel } from './QuestionStructurePanel'
 import {
   MAX_CHOICE_OPTIONS,
+  MIN_CHOICE_OPTIONS,
   type GroupQuestionSelection,
   type QuestionItemPatch,
   addGroupQuestionSubparts,
@@ -52,7 +53,7 @@ const createDraft = (row: GroupRow, start: number): QuestionGroupDraft => {
 
 const batchFields = {
   score: { label: '统一分值', min: 0, max: 300, step: 0.01 },
-  optionCount: { label: '统一选项数', min: 4, max: MAX_CHOICE_OPTIONS, step: 1 },
+  optionCount: { label: '统一选项数', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 },
   partialScore: { label: '统一少选得分', min: 0, max: 300, step: 0.01 },
   blankCount: { label: '统一空数', min: 1, max: 20, step: 1 },
   blankScore: { label: '统一每空分值', min: 0, max: 300, step: 0.01 },
@@ -300,7 +301,7 @@ export function BatchQuestionGroupDialog(props: Props) {
                   }} /> : <button type="button" onClick={() => setActiveField(`${row.id}-partial`)}>{row.partialScore ?? 1} 分</button>}</div>}
 
                 </div>
-                <div className="group-structure-setting">{(['single', 'multiple', 'comprehensive'] as const).some((type) => type === row.type) && (activeField === `${row.id}-structure` ? <MetisInputNumber autoFocus aria-label={row.type === 'fill' ? '每题空数' : row.type === 'comprehensive' ? '每题小题数' : '选项数'} min={row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4} max={row.type === 'fill' ? 12 : row.type === 'comprehensive' ? 20 : MAX_CHOICE_OPTIONS} precision={0} value={row.structureCount ?? (row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4)} onBlur={() => setActiveField(null)} onChange={(value) => updateStructure(row, Number(value ?? (row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4)))} /> : <button type="button" onClick={() => setActiveField(`${row.id}-structure`)}>{row.structureCount ?? (row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4)} {row.type === 'fill' ? '个空 / 题' : row.type === 'comprehensive' ? '个小题 / 题' : '个选项'}</button>)}</div>
+                <div className="group-structure-setting">{(['single', 'multiple', 'comprehensive'] as const).some((type) => type === row.type) && (activeField === `${row.id}-structure` ? <MetisInputNumber autoFocus aria-label={row.type === 'fill' ? '每题空数' : row.type === 'comprehensive' ? '每题小题数' : '选项数'} min={row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : MIN_CHOICE_OPTIONS} max={row.type === 'fill' ? 12 : row.type === 'comprehensive' ? 20 : MAX_CHOICE_OPTIONS} precision={0} value={row.structureCount ?? (row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4)} onBlur={() => setActiveField(null)} onChange={(value) => updateStructure(row, Number(value ?? (row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4)))} /> : <button type="button" onClick={() => setActiveField(`${row.id}-structure`)}>{row.structureCount ?? (row.type === 'fill' ? 1 : row.type === 'comprehensive' ? 2 : 4)} {row.type === 'fill' ? '个空 / 题' : row.type === 'comprehensive' ? '个小题 / 题' : '个选项'}</button>)}</div>
                 <div className="group-batch-actions">
                   <MetisButton type="borderless" title="删除" aria-label={`删除第${index + 1}组`} icon={<Trash2 size={15} />} onClick={() => {
                     setRows((current) => current.filter((item) => item.id !== row.id))

@@ -232,7 +232,6 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
                 )
               })}
             </div>
-            {standaloneCard && <div className="question-add-control question-add-single"><MetisButton type="borderless" icon={<Plus size={14} />} onClick={props.onBatchAddQuestionGroups}>添加题组</MetisButton></div>}
             {blankCard && !standaloneCard && <div className="config-add-row">
               <MetisSelect value={addKind} options={addableKinds.map((kind) => ({ value: kind, label: blockKindLabels[kind] }))} onChange={(value) => setAddKind(value as AnswerBlockKind)} />
               <MetisButton type="primary" size="s" icon={<Plus size={13} />} onClick={() => props.onAdd(addKind)}>添加到本页</MetisButton>
@@ -255,7 +254,7 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
 
               {selected.kind === 'objective' && (
                 <div className="config-grid-two">
-                  <Field label="选项数量"><MetisSelect value={selected.optionCount ?? 4} options={[{ value: 2, label: 'T / F' }, { value: 4, label: 'A–D' }, { value: 5, label: 'A–E' }]} onChange={(value) => props.onUpdateBlock({ optionCount: Number(value) as 2 | 4 | 5 })} /></Field>
+                  <Field label="选项数量"><MetisSelect value={selected.optionCount ?? 4} options={[{ value: 2, label: '√ / ×' }, { value: 4, label: 'A–D' }, { value: 5, label: 'A–E' }]} onChange={(value) => props.onUpdateBlock({ optionCount: Number(value) as 2 | 4 | 5 })} /></Field>
                 </div>
               )}
             </div>

@@ -2,6 +2,7 @@ import type { AnswerBlock, QuestionGroupDraft, QuestionGroupType } from './types
 import { questionNumbers } from './range'
 
 export const MAX_CHOICE_OPTIONS = 8
+export const MIN_CHOICE_OPTIONS = 3
 
 export function canEditQuestionGroup(block: AnswerBlock) {
   return !block.locked && !block.mergedParts?.length && ['objective', 'short-answer', 'essay'].includes(block.kind)
@@ -16,7 +17,7 @@ export function editableQuestionGroup(block: AnswerBlock): QuestionGroupDraft {
   const items: QuestionGroupDraft['items'] = numbers.map((number, index) => {
     const count = block.answerSlotCounts?.[index] ?? 0
     const scores = Array.from({ length: count }, (_, sub) => block.questionScores?.[`${number}.${sub + 1}`] ?? (block.score ?? 0) / Math.max(1, numbers.length) / Math.max(1, count))
-    return { number, score: block.questionScores?.[String(number)] ?? (count ? scores.reduce((a, b) => a + b, 0) : (block.score ?? 0) / Math.max(1, numbers.length)), blankCount: type === 'fill' ? Math.max(1, count) : 1, fillStyle: 'lines', lineCount: block.questionLineCounts?.[String(number)] ?? block.lineCount ?? 3, subquestionCount: type === 'fill' ? 0 : count, subquestionScores: scores, blankScores: type === 'fill' ? scores : undefined, optionCount: Math.max(4, Math.min(MAX_CHOICE_OPTIONS, block.optionCount ?? 4)), answer: block.objectiveAnswers?.[String(number)]?.join('') ?? '', partialScore: block.partialCreditScores?.[String(number)] ?? 0 }
+    return { number, score: block.questionScores?.[String(number)] ?? (count ? scores.reduce((a, b) => a + b, 0) : (block.score ?? 0) / Math.max(1, numbers.length)), blankCount: type === 'fill' ? Math.max(1, count) : 1, fillStyle: 'lines', lineCount: block.questionLineCounts?.[String(number)] ?? block.lineCount ?? 3, subquestionCount: type === 'fill' ? 0 : count, subquestionScores: scores, blankScores: type === 'fill' ? scores : undefined, optionCount: Math.max(MIN_CHOICE_OPTIONS, Math.min(MAX_CHOICE_OPTIONS, block.optionCount ?? 4)), answer: block.objectiveAnswers?.[String(number)]?.join('') ?? '', partialScore: block.partialCreditScores?.[String(number)] ?? 0 }
   })
   return { title: block.title, type, groupType: block.questionGroupType ?? 'normal', startNumber: numbers[0] ?? 1, questionCount: numbers.length, totalScore: block.score ?? 0, optionCount: block.optionCount ?? 4, items }
 }
@@ -61,7 +62,7 @@ function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch
   const child = subIndex !== undefined && subIndex >= 0 && subIndex < item.subquestionCount
   const choice = type === 'single' || type === 'multiple'
   const score = patch.score === undefined ? undefined : round(Math.max(0, patch.score))
-  if (choice && patch.optionCount !== undefined && Number.isInteger(patch.optionCount) && patch.optionCount >= 4 && patch.optionCount <= MAX_CHOICE_OPTIONS) {
+  if (choice && patch.optionCount !== undefined && Number.isInteger(patch.optionCount) && patch.optionCount >= MIN_CHOICE_OPTIONS && patch.optionCount <= MAX_CHOICE_OPTIONS) {
     const count = patch.optionCount
     if (!child) next.optionCount = count
     if (item.subquestionCount) next.subquestionOptionCounts = Array.from({ length: item.subquestionCount }, (_, index) =>
@@ -128,6 +129,13 @@ export function appendQuestionOption(draft: QuestionGroupDraft, number: number, 
   if (!item || !['single', 'multiple'].includes(draft.type)) return draft
   const count = subIndex === undefined ? item.optionCount : item.subquestionOptionCounts?.[subIndex] ?? item.optionCount
   return count >= MAX_CHOICE_OPTIONS ? draft : updateQuestionItem(draft, number, { optionCount: count + 1 }, subIndex)
+}
+
+export function removeQuestionOption(draft: QuestionGroupDraft, number: number, subIndex?: number) {
+  const item = draft.items.find((entry) => entry.number === number)
+  if (!item || !['single', 'multiple'].includes(draft.type)) return draft
+  const count = subIndex === undefined ? item.optionCount : item.subquestionOptionCounts?.[subIndex] ?? item.optionCount
+  return count <= MIN_CHOICE_OPTIONS ? draft : updateQuestionItem(draft, number, { optionCount: count - 1 }, subIndex)
 }
 
 export function appendQuestionBlank(draft: QuestionGroupDraft, number: number, subIndex?: number) {

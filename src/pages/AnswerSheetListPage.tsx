@@ -222,7 +222,7 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
       const document = await importPaperAsAnswerSheet(file)
       setLocalDocuments((current) => ({ ...current, [document.paper.id]: document }))
       setItems((current) => [{ id: document.paper.id, name: document.paper.title, subject: document.paper.subject, templateId: 'true-blank', updatedAt: '刚刚', pages: document.pageCount, status: 'draft', creator: '李老师', sourceFile: file }, ...current])
-      MetisMessage.success(document.paper.sourceLabel.includes('演示') ? '已带入示例题型和分值，可修改并继续插入题组' : '已生成答题卡，请核对题号、题型和分值')
+      MetisMessage.success(document.paper.sourceLabel.includes('演示') ? '已带入示例题型和分值，可修改并继续插入题组' : document.paper.sourceLabel.includes('上传答案') ? '已根据答案生成答题卡，请核对题型并补充分值' : '已生成答题卡，请核对题号、题型和分值')
       onEdit(document, file, document.paper.id)
     } catch (error) {
       MetisMessage.error(error instanceof Error ? error.message : '试卷解析失败，请更换文件后重试')
@@ -309,8 +309,8 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
       </article>
       <article className="answer-sheet-entry-card entry-blank-card" onClick={() => setToolOpen(true)}>
         <div className="entry-icon"><FilePlus2 size={24} /></div>
-        <div className="entry-copy"><span>独立制卡</span><h2>制卡工具</h2><p>在同一页面新建空白答题卡，或上传本地试卷生成可编辑的答题卡。</p></div>
-        <div className="entry-capabilities"><span>空白新建</span><span>上传试卷</span><span>继续编辑</span></div>
+        <div className="entry-copy"><span>独立制卡</span><h2>制卡工具</h2><p>上传原卷或答案生成可编辑答题卡，也可从空白答题卡开始。</p></div>
+        <div className="entry-capabilities"><span>上传原卷或答案</span><span>空白新建</span><span>继续编辑</span></div>
         <MetisButton className="entry-action-button" type="bordered" minWidth={168} icon={<ArrowRight size={17} />} onClick={(event) => { event.stopPropagation(); setToolOpen(true) }}>进入制卡工具</MetisButton>
       </article>
     </section>}
@@ -319,8 +319,8 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
       <section className="home-template-section" aria-label="答题卡模板">
         <header className="home-template-heading"><h1>模板</h1><button type="button" className="home-template-more" onClick={() => { openTemplateCreate(); setTemplateSubjectFilter(recommendedSubject) }}>查看更多<ChevronRight size={16} /></button></header>
         <div className="home-template-shelf">
+          <button type="button" className="home-template-tile" disabled={importing} onClick={() => uploadInputRef.current?.click()}><span className="home-template-sheet home-template-upload"><Upload size={30} /><span>{importing ? '正在识别…' : '原卷 / 答案'}</span></span><strong>上传原卷或答案制卡</strong></button>
           <button type="button" className="home-template-tile" onClick={createBlankCard}><span className="home-template-sheet home-template-empty"><FilePlus2 size={32} /></span><strong>空白答题卡</strong></button>
-          <button type="button" className="home-template-tile" disabled={importing} onClick={() => uploadInputRef.current?.click()}><span className="home-template-sheet home-template-upload"><Upload size={30} /><span>{importing ? '正在识别…' : '上传试卷'}</span></span><strong>上传试卷制卡</strong></button>
           {templatePresets.filter((preset) => preset.subject === recommendedSubject).slice(0, 5).map((preset) => {
             const base = answerSheetTemplates.find((template) => template.id === preset.baseId)!
             const previewBlocks = blocksForPreset(base.document.blocks, preset).filter(isAnswerableBlock)
@@ -332,7 +332,7 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
       </section>
       <div className="tool-library-section-heading"><h2>我的答题卡</h2></div>
       <div className="library-tool-actions">
-        <input ref={uploadInputRef} type="file" hidden onChange={(event) => { void uploadPaper(event.target.files?.[0]); event.currentTarget.value = '' }} />
+        <input ref={uploadInputRef} type="file" accept=".pdf,.docx,.txt,.md" hidden onChange={(event) => { void uploadPaper(event.target.files?.[0]); event.currentTarget.value = '' }} />
         <input ref={associateInputRef} type="file" hidden onChange={(event) => {
           const file = event.target.files?.[0]
           if (file && associateRecordIdRef.current) onAssociateFile(associateRecordIdRef.current, file)

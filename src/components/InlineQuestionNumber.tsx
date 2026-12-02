@@ -1,4 +1,6 @@
+import { useStructureLock } from '../features/answer-sheet/structureLock'
 import { useEffect, useRef, useState } from 'react'
+import { Pencil } from 'lucide-react'
 
 export function InlineQuestionNumber({ value, label, unit, min, max, step, placeholder = '不统一', onCommit }: {
   value?: number
@@ -21,6 +23,8 @@ export function InlineQuestionNumber({ value, label, unit, min, max, step, place
     }
   }, [editing])
 
+  const locked = useStructureLock()
+  if (locked && /题量|选项|空数|小题数/.test(label)) return <span className="question-structure-input">{displayValue ?? placeholder} {unit}</span>
   return <span className="question-structure-input">
     {editing ? <input
       type="number"
@@ -44,7 +48,7 @@ export function InlineQuestionNumber({ value, label, unit, min, max, step, place
         if (event.key === 'Escape') event.currentTarget.value = displayValue === undefined ? '' : String(displayValue)
         event.currentTarget.blur()
       }}
-    /> : <button ref={trigger} type="button" className="question-inline-number" aria-label={`编辑${label}，当前 ${displayValue ?? placeholder}`} onClick={() => setEditing(true)}>{displayValue ?? placeholder}</button>}
+    /> : <button ref={trigger} type="button" className="question-inline-number" aria-label={`编辑${label}，当前 ${displayValue ?? placeholder}`} title={`点击修改${label}`} onClick={() => setEditing(true)}>{displayValue ?? placeholder}<Pencil className="question-inline-edit-icon" size={10} aria-hidden="true" /></button>}
     {(editing || displayValue !== undefined) && <span>{unit}</span>}
   </span>
 }

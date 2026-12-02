@@ -88,6 +88,7 @@ async function readPaperText(file: File): Promise<string> {
 
 export async function importPaperAsAnswerSheet(file: File): Promise<AnswerSheetDocument> {
   const text = await readPaperText(file).catch(() => '')
+  const answerOnly = /答案|答题|解析/.test(file.name) || /^\s*(?:参考)?答案(?:及解析)?\s*[:：\n]/.test(text.slice(0, 120))
   const groups: Array<{ title: string; type: QuestionGroupType; totalScore?: number; questions: Array<{ number: number; score: number }> }> = []
   let current: typeof groups[number] | undefined
   for (const line of text.split(/\r?\n/)) {
@@ -95,6 +96,24 @@ export async function importPaperAsAnswerSheet(file: File): Promise<AnswerSheetD
     if (section) {
       current = { title: section[0].trim(), type: inferType(section[1]), totalScore: Number(section[1].match(/(?:共|合)\s*(\d+(?:\.\d+)?)\s*分/)?.[1] ?? 0) || undefined, questions: [] }
       groups.push(current)
+      continue
+    }
+    if (answerOnly) {
+      const markers = [...line.matchAll(/(?:^|\s)(\d{1,3})\s*[.．、:：]\s*(?:[（(]\s*(\d+(?:\.\d+)?)\s*分\s*[）)]\s*)?/g)]
+      for (let index = 0; index < markers.length; index++) {
+        const marker = markers[index]
+        const number = Number(marker[1])
+        const answer = line.slice(marker.index! + marker[0].length, markers[index + 1]?.index ?? line.length).trim()
+        if (!answer) continue
+        const inferred: QuestionGroupType = /^[√✓×✗对错正确错误]/.test(answer) ? 'judge'
+          : /^[A-HＡ-Ｈ]{2,}(?:\b|$)/i.test(answer) ? 'multiple'
+          : /^[A-HＡ-Ｈ](?:\b|$)/i.test(answer) ? 'single' : 'fill'
+        if (!current || (current.title === '答案' && current.type !== inferred)) {
+          current = { title: '答案', type: inferred, questions: [] }
+          groups.push(current)
+        }
+        if (!current.questions.some((item) => item.number === number)) current.questions.push({ number, score: Number(marker[2] ?? 0) })
+      }
       continue
     }
     const question = line.match(questionPattern)
@@ -107,6 +126,7 @@ export async function importPaperAsAnswerSheet(file: File): Promise<AnswerSheetD
     if (!current.questions.some((item) => item.number === number)) current.questions.push({ number, score: Number(question[2] ?? 0) })
   }
   const recognized = groups.filter((group) => group.questions.length > 0)
+  if (answerOnly && !recognized.length) throw new Error('未识别到答案题号。请上传带题号的 PDF、DOCX 或文本答案。')
   if (!recognized.length) return sampleAnswerSheet(file)
   for (const group of recognized) {
     if (!group.totalScore || group.questions.some((item) => item.score > 0)) continue
@@ -143,7 +163,7 @@ export async function importPaperAsAnswerSheet(file: File): Promise<AnswerSheetD
   const subject = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理'].find((value) => title.includes(value)) ?? '未设置'
   return {
     ...base,
-    paper: { ...base.paper, id: `uploaded-${Date.now()}`, title: `${title}答题卡`, subject, grade: '未设置', sourceLabel: `上传试卷：${file.name}`, score: blocks.reduce((sum, block) => sum + (block.score ?? 0), 0), sections: [] },
+    paper: { ...base.paper, id: `uploaded-${Date.now()}`, title: `${title}答题卡`, subject, grade: '未设置', sourceLabel: `${answerOnly ? '上传答案' : '上传试卷'}：${file.name}`, score: blocks.reduce((sum, block) => sum + (block.score ?? 0), 0), sections: [] },
     settings: { ...base.settings, linkedPaperId: '' },
     blocks,
   }

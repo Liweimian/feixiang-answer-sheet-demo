@@ -1,6 +1,9 @@
+import { createLibraryDraft } from '../features/answer-sheet/libraryDraft'
+import { QuestionTypeLibrary } from '../components/QuestionTypeLibrary'
+import { StructureLockContext, questionStructureSignature } from '../features/answer-sheet/structureLock'
 import { refreshBlankAnswerHtml } from '../components/AnswerBlockView'
 import { reflowEditedAnswerBlocks } from '../features/answer-sheet/pageLayout'
-import { canEditQuestionGroup, editableQuestionGroup, appendSubquestion, appendQuestionOption, appendQuestionBlank, applyQuestionBatch, updateQuestionItem, removeQuestionSubpart, removeQuestionItem, appendGroupQuestion, addGroupQuestionSubparts, deleteGroupQuestionSelection, setGroupSubquestionType } from '../features/answer-sheet/directQuestionEdit'
+import { canEditQuestionGroup, editableQuestionGroup, appendSubquestion, appendQuestionOption, removeQuestionOption, appendQuestionBlank, applyQuestionBatch, updateQuestionItem, removeQuestionSubpart, removeQuestionItem, appendGroupQuestion, addGroupQuestionSubparts, deleteGroupQuestionSelection, setGroupSubquestionType } from '../features/answer-sheet/directQuestionEdit'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MetisMessage } from '@yuanfudao/metis-web-component'
 import { SourcePaperPreviewDialog } from '../components/SourcePaperPreviewDialog'
@@ -85,6 +88,35 @@ function totalQuestionScore(blocks: AnswerBlock[]): number {
   return blocks.reduce((total, block) => total + (isQuestionBlockKind(block.kind) ? block.score ?? 0 : 0), 0)
 }
 
+function shiftQuestionNumbers(blocks: AnswerBlock[], after: number): AnswerBlock[] {
+  const shiftKeys = <T,>(entries?: Record<string, T>) => entries && Object.fromEntries(Object.entries(entries).map(([key, value]) => {
+    const [number, ...suffix] = key.split('.')
+    const parsed = Number(number)
+    return [Number.isInteger(parsed) && parsed > after ? [parsed + 1, ...suffix].join('.') : key, value]
+  }))
+  return blocks.map((block) => {
+    if (!isQuestionBlockKind(block.kind)) return block
+    const numbers = questionNumbers(block.range)
+    if (!numbers.some((number) => number > after)) return block
+    const draft = block.questionGroupDraft && structuredClone(block.questionGroupDraft)
+    if (draft) {
+      draft.items = draft.items.map((item) => ({ ...item, number: item.number > after ? item.number + 1 : item.number }))
+      draft.startNumber = draft.items[0]?.number ?? draft.startNumber
+    }
+    return {
+      ...block,
+      range: formatQuestionRange(numbers.map((number) => number > after ? number + 1 : number)),
+      questionGroupDraft: draft,
+      questionScores: shiftKeys(block.questionScores),
+      partialCreditScores: shiftKeys(block.partialCreditScores),
+      objectiveAnswers: shiftKeys(block.objectiveAnswers),
+      referenceAnswers: shiftKeys(block.referenceAnswers),
+      questionLineCounts: shiftKeys(block.questionLineCounts),
+      answerSlotSettings: shiftKeys(block.answerSlotSettings),
+    }
+  })
+}
+
 interface AnswerSheetStudioPageProps {
   initialDocument?: AnswerSheetDocument
   uploadedSourceFile?: File
@@ -166,6 +198,10 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   }
 
   const commitDocument = (nextDocument: AnswerSheetDocument) => {
+    if (fromPaper && questionStructureSignature(nextDocument) !== questionStructureSignature(documentRef.current)) {
+      MetisMessage.info('题目结构已由试卷确定，可调整分值和作答样式')
+      return
+    }
     const version = ensureNextDraft()
     setHistory((items) => [...items.slice(-9), documentRef.current])
     setFuture([])
@@ -372,18 +408,18 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     MetisMessage.success(`已添加“${draft.title}”`)
   }
 
-  const applyStructure = (current: AnswerBlock, draft: QuestionGroupDraft, previous: QuestionGroupDraft, deletedNumber?: number, removedSubIndex?: number, editedNumber?: number, solutionBatch = false, bulkRemovedParts?: ReadonlyMap<number, readonly number[]>) => {
+  const applyStructure = (current: AnswerBlock, draft: QuestionGroupDraft, previous: QuestionGroupDraft, deletedNumber?: number, removedSubIndex?: number, editedNumber?: number, solutionBatch = false, bulkRemovedParts?: ReadonlyMap<number, readonly number[]>, sourceBlocks = blocks) => {
     if (draft === previous) return false
     const numbers = new Set(draft.items.map((item) => item.number))
     const previousNumbers = new Set(previous.items.map((item) => item.number))
-    const occupied = new Set(blocks.filter((block) => block.id !== current.id).flatMap((block) => questionNumbers(block.range)))
+    const occupied = new Set(sourceBlocks.filter((block) => block.id !== current.id).flatMap((block) => questionNumbers(block.range)))
     if ([...numbers].some((number) => !previousNumbers.has(number) && occupied.has(number))) {
       MetisMessage.info('新增题号与其他题组重复，请先调整题号')
       return false
     }
     const removedParts = bulkRemovedParts ?? (removedSubIndex !== undefined && editedNumber !== undefined
       ? new Map([[editedNumber, [removedSubIndex]]]) : undefined)
-    const rebuilt = buildQuestionGroup(draft, blocks, current.id)
+    const rebuilt = buildQuestionGroup(draft, sourceBlocks, current.id)
     const retained = <T,>(answers?: Record<string, T>) => answers && Object.fromEntries(
       Object.entries(answers).filter(([key]) => numbers.has(Number(key.split('.')[0]))),
     )
@@ -426,7 +462,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const priorRows = previous.items.reduce((count, item) => count + Math.max(1, item.subquestionCount), 0)
       if (printedRows > priorRows) next.height = Math.max(next.height, 35 + printedRows * 52)
     }
-    let nextBlocks = draft.items.length ? blocks.map((block) => block.id === current.id ? next : block) : blocks.filter((block) => block.id !== current.id)
+    let nextBlocks = draft.items.length ? sourceBlocks.map((block) => block.id === current.id ? next : block) : sourceBlocks.filter((block) => block.id !== current.id)
     if (next.height > current.height) {
       const firstPaper = window.document.querySelector<HTMLElement>('.paper-stack .answer-paper')
       const body = firstPaper?.querySelector<HTMLElement>('.paper-blocks')
@@ -496,8 +532,81 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     }
     if (number === undefined) return
     const draft = editableQuestionGroup(current)
+    if (!fromPaper && action.startsWith('subquestion-type:') && editedSubIndex !== undefined && draft.type === 'comprehensive') {
+      const type = action.slice('subquestion-type:'.length)
+      if (type === 'single' || type === 'multiple' || type === 'judge' || type === 'fill' || type === 'solution' || type === 'essay') {
+        applyStructure(current, setGroupSubquestionType(draft, [{ number, subIndex: editedSubIndex }], type), draft)
+      }
+      return
+    }
+    if (fromPaper && (action === 'score' || action === 'slot-score') && value !== undefined) {
+      const keys = questionNumbers(current.range).flatMap((question, index) => {
+        const slots = current.answerSlotCounts?.[index] ?? 0
+        return slots > 0 ? Array.from({ length: slots }, (_, slot) => `${question}.${slot + 1}`) : [String(question)]
+      })
+      const fallback = (current.score ?? 0) / Math.max(1, keys.length)
+      const scores = Object.fromEntries(keys.map((key) => [key, current.questionScores?.[key] ?? fallback]))
+      const key = editedSubIndex === undefined ? String(number) : `${number}.${editedSubIndex + 1}`
+      if (!(key in scores)) return
+      scores[key] = value
+      const nextScore = Math.round(Object.values(scores).reduce((sum, score) => sum + score, 0) * 100) / 100
+      let nextDraft = current.questionGroupDraft
+      if (nextDraft) {
+        if (action === 'slot-score' && editedSubIndex !== undefined) {
+          nextDraft = structuredClone(nextDraft)
+          const item = nextDraft.items.find((entry) => entry.number === number)
+          if (item) {
+            item.blankScores = Array.from({ length: item.blankCount }, (_, index) => scores[`${number}.${index + 1}`] ?? 0)
+            item.score = Math.round(item.blankScores.reduce((sum, score) => sum + score, 0) * 100) / 100
+          }
+          nextDraft.totalScore = nextScore
+        } else nextDraft = updateQuestionItem(nextDraft, number, { score: value }, editedSubIndex)
+      }
+      updateBlock(id, { questionScores: scores, score: nextScore, questionGroupDraft: nextDraft })
+      return
+    }
+    if (action === 'slot-score' && value !== undefined && editedSubIndex !== undefined && draft.type === 'fill') {
+      const next = structuredClone(draft)
+      const item = next.items.find((entry) => entry.number === number)
+      if (!item || editedSubIndex < 0 || editedSubIndex >= item.blankCount) return
+      const scores = item.blankScores?.length === item.blankCount ? [...item.blankScores]
+        : Array.from({ length: item.blankCount }, () => item.score / item.blankCount)
+      scores[editedSubIndex] = value
+      item.blankScores = scores
+      item.score = Math.round(scores.reduce((sum, score) => sum + score, 0) * 100) / 100
+      next.totalScore = Math.round(next.items.reduce((sum, entry) => sum + entry.score, 0) * 100) / 100
+      applyStructure(current, next, draft)
+      return
+    }
+    if (action === 'insert-after') {
+      if (draft.items.length >= 300 || Math.max(...blocks.flatMap((block) => questionNumbers(block.range))) >= 999) {
+        MetisMessage.info('已达到题量或题号上限')
+        return
+      }
+      const source = draft.items.find((item) => item.number === number)
+      if (!source) return
+      const shiftedBlocks = shiftQuestionNumbers(blocks, number)
+      const shiftedCurrent = shiftedBlocks.find((block) => block.id === id)
+      if (!shiftedCurrent) return
+      const shiftedDraft = editableQuestionGroup(shiftedCurrent)
+      const sourceIndex = shiftedDraft.items.findIndex((item) => item.number === number)
+      const defaultScore = draft.items.find((item) => item.subquestionCount === 0)?.score
+        ?? Math.max(1, Math.round(source.score / Math.max(1, source.subquestionCount) * 100) / 100)
+      const inserted = {
+        ...structuredClone(source), number: number + 1, answer: '', score: defaultScore,
+        subquestionCount: 0, subquestionScores: undefined, subquestionOptionCounts: undefined,
+        subquestionPartialScores: undefined, subquestionBlankCounts: undefined,
+        subquestionBlankScores: undefined, subquestionFillStyles: undefined, subquestionTypes: undefined,
+      }
+      shiftedDraft.items.splice(sourceIndex + 1, 0, inserted)
+      shiftedDraft.questionCount = shiftedDraft.items.length
+      shiftedDraft.totalScore = Math.round(shiftedDraft.items.reduce((sum, item) => sum + item.score, 0) * 100) / 100
+      applyStructure(shiftedCurrent, shiftedDraft, draft, undefined, undefined, undefined, false, undefined, shiftedBlocks)
+      return
+    }
     const subIndex = editedSubIndex ?? (structure?.id === id && structure.number === number ? structure.subIndex : undefined)
     const next = action === 'add-option' ? appendQuestionOption(draft, number, value)
+      : action === 'remove-option' ? removeQuestionOption(draft, number, value)
       : action === 'add-blank' ? appendQuestionBlank(draft, number, value)
       : action === 'add-subquestion' ? appendSubquestion(draft, number)
       : action === 'delete-subquestion' && value !== undefined ? removeQuestionSubpart(draft, number, value)
@@ -907,7 +1016,8 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
 
   return (
     <>
-      <div className="studio-body stage-editor" ref={studioRef}>
+      <StructureLockContext.Provider value={fromPaper}>
+      <div className={`studio-body stage-editor ${fromPaper ? 'paper-structure-locked' : ''}`} ref={studioRef}>
         {questionGroupBatchResult?.after === document && questionGroupBatchResult.removedCount && <div className="question-delete-feedback">
           <span role="status">已删除 {questionGroupBatchResult.removedCount} 道题</span>
           <button type="button" onClick={() => {
@@ -961,7 +1071,8 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               hasAnswerBlocks={blocks.some(isAnswerableBlock)}
               onAnswers={() => setObjectiveAnswerOpen(true)}
         />
-        <div className="ai-editor-layout editor-layout-without-assistant">
+        <div className={`ai-editor-layout editor-layout-without-assistant ${!fromPaper ? 'has-question-library' : ''}`}>
+        {!fromPaper && <QuestionTypeLibrary onAdd={(type) => addQuestionGroup(createLibraryDraft(type, suggestedQuestionStart))} />}
         <EditorWorkbench
               document={document}
               rulePacks={rulePacks}
@@ -976,8 +1087,12 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onDelete={deleteSelected}
               onAdd={addBlock}
               questionSelection={structureBlock && structureItem ? { id: structureBlock.id, number: structureItem.number, subIndex: structure?.subIndex } : undefined}
-              questionStructure={structureBlock && structureDraft && structure?.number === undefined ? {
+              questionStructure={structureBlock && structureDraft ? {
                 draft: structureDraft,
+                focusedQuestion: structure?.number === undefined ? undefined : { number: structure.number, subIndex: structure.subIndex },
+                onSetSelectedScores: (selection, score) => applyStructure(structureBlock,
+                  selection.reduce((draft, { number, subIndex }) => updateQuestionItem(draft, number, { score }, subIndex), structureDraft), structureDraft),
+
                 onApplyBatch: (patch) => applyStructure(structureBlock, applyQuestionBatch(structureDraft, patch), structureDraft),
                 onUpdateGroupQuestion: ({ number, subIndex }, patch) => applyStructure(
                   structureBlock, updateQuestionItem(structureDraft, number, patch, subIndex), structureDraft, undefined, undefined, undefined, true,
@@ -1083,6 +1198,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
         if (file) onAssociateSource?.(file)
         event.currentTarget.value = ''
       }} />
+      </StructureLockContext.Provider>
     </>
   )
 }
