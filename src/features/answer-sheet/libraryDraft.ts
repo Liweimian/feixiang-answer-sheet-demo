@@ -11,10 +11,10 @@ export function createLibraryDraft(type: QuestionGroupType, startNumber: number)
       blankCount: 1, fillStyle: 'lines', lineCount: type === 'solution' ? 4 : 1,
       subquestionCount: type === 'comprehensive' ? 2 : 0, answer: '',
       partialScore: type === 'multiple' ? 1 : undefined,
-      subquestionTypes: type === 'comprehensive' ? ['fill', 'solution'] : undefined,
+      subquestionTypes: type === 'comprehensive' ? ['single', 'fill'] : undefined,
       subquestionScores: type === 'comprehensive' ? [1, 1] : undefined,
-      subquestionBlankCounts: type === 'comprehensive' ? [1, 1] : undefined,
-      subquestionBlankScores: type === 'comprehensive' ? [[1], [1]] : undefined,
+      subquestionBlankCounts: type === 'comprehensive' ? [1, 3] : undefined,
+      subquestionBlankScores: type === 'comprehensive' ? [[1], [0.34, 0.33, 0.33]] : undefined,
     })),
   }
 }

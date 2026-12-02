@@ -1454,6 +1454,9 @@
   height: 100%;
 }
 .solution-subquestion .ruled-lines span:first-child { width: calc(100% - 58px); margin-left: 58px; }
+.comprehensive-choice-options, .comprehensive-fill-blanks { display: flex; align-items: center; gap: 14px; min-height: var(--answer-line-height, 16px); margin-left: 58px; font-size: 9px; }
+.comprehensive-fill-blanks { gap: 12px; padding: 2px 0; }
+.comprehensive-fill-blanks i { display: block; width: 56px; max-width: 24%; border-bottom: 1px solid var(--fx_paper_rule); }
 .objective-answer-dialog { max-height: 560px; display: grid; gap: var(--fx_sp_4); overflow-y: auto; }
 .answer-ocr-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed var(--fx_brand); border-radius: var(--fx_radius_4); background: var(--fx_brand_soft); }
 .answer-ocr-panel:focus { outline: 2px solid color-mix(in srgb, var(--fx_brand) 18%, transparent); outline-offset: 2px; }

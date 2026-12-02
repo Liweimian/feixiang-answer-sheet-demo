@@ -60,7 +60,9 @@ const summarize = (draft: QuestionGroupDraft, items: Item[]) => ({
 function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch, subIndex?: number): Item {
   const next = structuredClone(item)
   const child = subIndex !== undefined && subIndex >= 0 && subIndex < item.subquestionCount
-  const choice = type === 'single' || type === 'multiple'
+  const subType = child && type === 'comprehensive' ? item.subquestionTypes?.[subIndex] : type
+  const choice = subType === 'single' || subType === 'multiple'
+  const fill = subType === 'fill'
   const score = patch.score === undefined ? undefined : round(Math.max(0, patch.score))
   if (choice && patch.optionCount !== undefined && Number.isInteger(patch.optionCount) && patch.optionCount >= MIN_CHOICE_OPTIONS && patch.optionCount <= MAX_CHOICE_OPTIONS) {
     const count = patch.optionCount
@@ -72,7 +74,7 @@ function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch
     const previousScores = item.subquestionScores ?? distribute(item.score, item.subquestionCount)
     const scores = score !== undefined && !child ? distribute(score, item.subquestionCount) : [...previousScores]
     if (child && score !== undefined) scores[subIndex] = score
-    if (type === 'fill') {
+    if (fill) {
       const counts = Array.from({ length: item.subquestionCount }, (_, index) =>
         (!child || index === subIndex) && patch.blankCount !== undefined ? patch.blankCount : item.subquestionBlankCounts?.[index] ?? 1)
       next.subquestionBlankCounts = counts
@@ -90,7 +92,7 @@ function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch
       Math.min(maxScore, ((!child || index === subIndex) ? patch.partialScore : undefined) ?? item.subquestionPartialScores?.[index] ?? item.partialScore ?? 0))
   } else {
     if (score !== undefined) next.score = score
-    if (type === 'fill') {
+    if (fill) {
       next.blankCount = patch.blankCount ?? item.blankCount
       if (patch.blankScore !== undefined) next.blankScores = Array(next.blankCount).fill(round(patch.blankScore))
       else if (score !== undefined || next.blankCount !== item.blankCount) next.blankScores = distribute(next.score, next.blankCount)
@@ -126,14 +128,14 @@ export function applyQuestionBatch(draft: QuestionGroupDraft, patch: QuestionBat
 
 export function appendQuestionOption(draft: QuestionGroupDraft, number: number, subIndex?: number) {
   const item = draft.items.find((entry) => entry.number === number)
-  if (!item || !['single', 'multiple'].includes(draft.type)) return draft
+  if (!item || !['single', 'multiple'].includes(draft.type) && !(draft.type === 'comprehensive' && subIndex !== undefined && ['single', 'multiple'].includes(item.subquestionTypes?.[subIndex] ?? ''))) return draft
   const count = subIndex === undefined ? item.optionCount : item.subquestionOptionCounts?.[subIndex] ?? item.optionCount
   return count >= MAX_CHOICE_OPTIONS ? draft : updateQuestionItem(draft, number, { optionCount: count + 1 }, subIndex)
 }
 
 export function removeQuestionOption(draft: QuestionGroupDraft, number: number, subIndex?: number) {
   const item = draft.items.find((entry) => entry.number === number)
-  if (!item || !['single', 'multiple'].includes(draft.type)) return draft
+  if (!item || !['single', 'multiple'].includes(draft.type) && !(draft.type === 'comprehensive' && subIndex !== undefined && ['single', 'multiple'].includes(item.subquestionTypes?.[subIndex] ?? ''))) return draft
   const count = subIndex === undefined ? item.optionCount : item.subquestionOptionCounts?.[subIndex] ?? item.optionCount
   return count <= MIN_CHOICE_OPTIONS ? draft : updateQuestionItem(draft, number, { optionCount: count - 1 }, subIndex)
 }

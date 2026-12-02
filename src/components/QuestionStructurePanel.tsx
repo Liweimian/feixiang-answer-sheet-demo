@@ -273,6 +273,14 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
                 <PartTypeSelect label={`${label}题型`} placeholder="选择题型" value={partType} allowEssay={subject === '语文' || partType === 'essay'}
                   onChange={(type) => onUpdateSubquestionType([target], type)} />，
               </span>}
+              {isChild && draft.type === 'comprehensive' && (partType === 'single' || partType === 'multiple') && <span className="group-question-detail">
+                <InlineQuestionNumber label={`${label}选项数`} value={options} unit="个选项" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1}
+                  onCommit={(optionCount) => onUpdateGroupQuestion(target, { optionCount })} />，
+              </span>}
+              {isChild && draft.type === 'comprehensive' && partType === 'fill' && <span className="group-question-detail">
+                <InlineQuestionNumber label={`${label}空数`} value={blanks} unit="个空" min={1} max={20} step={1}
+                  onCommit={(blankCount) => onUpdateGroupQuestion(target, { blankCount })} />，
+              </span>}
               <span className="group-question-score">
                 {subIndex === undefined && <span>共</span>}
                 <InlineQuestionNumber label={`${label}分值`} value={score} unit="分" min={0} max={300} step={0.01}

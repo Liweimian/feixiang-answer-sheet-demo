@@ -372,14 +372,23 @@ function ShortAnswerContent({
   }
   if ((block.answerVariant === 'solution' || block.questionGroupDraft?.type === 'comprehensive') && numbers.length > 0) {
     return <div className="solution-question-groups" style={{ paddingTop: block.responseStyle === 'blank' ? `${(block.leadingBlankLines ?? 0) * lineHeight}px` : undefined }}>{numbers.map((no, questionIndex) => {
+      const item = block.questionGroupDraft?.items.find((entry) => entry.number === no)
       const subCount = block.answerSlotCounts?.[questionIndex] ?? 0
       const totalLines = block.questionLineCounts?.[String(no)] ?? Math.max(2, Math.floor(count / Math.max(1, numbers.length)))
       const slots = subCount > 0 ? (block.answerSlotNumbers?.[questionIndex] ?? Array.from({ length: subCount }, (_, index) => index + 1)) : [0]
       const numberStyle = block.answerSlotNumberStyles?.[questionIndex] ?? 'paren'
       const labels = block.answerSlotLabels?.[questionIndex]
-      return <section key={no}><b data-question-number={no}>{no}.</b>{slots.map((slot, slotIndex) => <div key={`${slot}-${slotIndex}`} className="solution-subquestion">{slot > 0
+      return <section key={no}><b data-question-number={no}>{no}.</b>{slots.map((slot, slotIndex) => {
+        const subType = block.questionGroupDraft?.type === 'comprehensive' ? item?.subquestionTypes?.[slotIndex] : undefined
+        const optionCount = item?.subquestionOptionCounts?.[slotIndex] ?? item?.optionCount ?? 4
+        const blankCount = item?.subquestionBlankCounts?.[slotIndex] ?? 1
+        return <div key={`${slot}-${slotIndex}`} className={`solution-subquestion ${subType ? `is-${subType}` : ''}`}>{slot > 0
         ? <em data-question-number={no} data-subquestion-index={slotIndex}>{labels?.[slotIndex] ?? formatSubquestionNumber(slot, numberStyle)}<QuestionScore block={block} scoreKey={`${no}.${slot}`} />{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${no}.${slot}题手写分数框`} />}</em>
-        : <span className="solution-score-label"><QuestionScore block={block} scoreKey={String(no)} />{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${no}题手写分数框`} />}</span>}{block.responseStyle === 'blank' ? <div className="blank-response-area" /> : <RuledLines count={Math.max(1, Math.floor(totalLines / slots.length))} dashed={dashed} lineHeight={lineHeight} />}</div>)}</section>
+        : <span className="solution-score-label"><QuestionScore block={block} scoreKey={String(no)} />{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${no}题手写分数框`} />}</span>}{subType === 'single' || subType === 'multiple' || subType === 'judge'
+          ? <div className="comprehensive-choice-options">{objectiveOptions(subType, subType === 'judge' ? 2 : optionCount).map((option) => <span key={option}>[{option}]</span>)}</div>
+          : subType === 'fill' ? <div className="comprehensive-fill-blanks">{Array.from({ length: blankCount }, (_, index) => <i key={index} />)}</div>
+          : block.responseStyle === 'blank' ? <div className="blank-response-area" /> : <RuledLines count={Math.max(1, Math.floor(totalLines / slots.length))} dashed={dashed} lineHeight={lineHeight} />}</div>
+      })}</section>
     })}</div>
   }
   if (block.answerSlotCounts?.length && numbers.length > 0) {
@@ -1032,7 +1041,8 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   const [showQuestionDetails, setShowQuestionDetails] = useState(structureLocked)
   useEffect(() => setShowQuestionDetails(structureLocked), [structureTarget, structureSubTarget, structureLocked])
   const structureItem = structureTarget === null ? undefined : editableQuestionGroup(block).items.find((item) => item.number === structureTarget)
-  const isChoiceQuestion = block.kind === 'objective' && block.objectiveMode !== 'judge' && block.questionGroupDraft?.type !== 'judge'
+  const selectedSubType = structureSubTarget === null ? undefined : structureItem?.subquestionTypes?.[structureSubTarget]
+  const isChoiceQuestion = block.kind === 'objective' && block.objectiveMode !== 'judge' && block.questionGroupDraft?.type !== 'judge' || selectedSubType === 'single' || selectedSubType === 'multiple'
   const selectedOptionCount = structureSubTarget === null ? structureItem?.optionCount : structureItem?.subquestionOptionCounts?.[structureSubTarget] ?? structureItem?.optionCount
   const subquestionCount = structureItem?.subquestionCount ?? 0
   const editableRows = subquestionCount ? Array.from({ length: subquestionCount }, (_, index) => index) : [undefined]
@@ -1161,10 +1171,10 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
                   {(structureItem?.subquestionTypes?.[index] === 'essay') && <option value="essay">作文题</option>}
                 </select>}
                 {[
-                  ...(isChoiceQuestion ? [{ title: '选项数', value: options, action: 'option-count', unit: '个选项', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 }] : []),
+                  ...((block.questionGroupDraft?.type === 'comprehensive' ? (structureItem?.subquestionTypes?.[index ?? -1] === 'single' || structureItem?.subquestionTypes?.[index ?? -1] === 'multiple') : isChoiceQuestion) ? [{ title: '选项数', value: options, action: 'option-count', unit: '个选项', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 }] : []),
                   { title: '分值', value: score, action: 'score', unit: '分', min: 0, step: 0.01 },
                   ...(block.objectiveMode === 'multiple' ? [{ title: '少选得分', value: partial, action: 'partial-score', unit: '分（少选）', min: 0, max: score, step: 0.01 }] : []),
-                  ...(isFillAnswerBlock ? [{ title: '空数', value: blanks, action: 'blank-count', unit: '个', min: 1, max: 20, step: 1 }] : []),
+                  ...(isFillAnswerBlock || block.questionGroupDraft?.type === 'comprehensive' && structureItem?.subquestionTypes?.[index ?? -1] === 'fill' ? [{ title: '空数', value: blanks, action: 'blank-count', unit: '个空', min: 1, max: 20, step: 1 }] : []),
                 ].map(({ title, value, action, unit, min, max, step }) => <InlineQuestionNumber
                   key={`${structureTarget}-${action}`}
                   value={value}

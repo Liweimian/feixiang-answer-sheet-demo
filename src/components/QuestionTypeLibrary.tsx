@@ -6,7 +6,7 @@ const types: { type: QuestionGroupType; name: string; preview: string[] }[] = [
   { type: 'judge', name: '判断题', preview: ['1.  [√]  [×]', '2.  [√]  [×]'] },
   { type: 'fill', name: '填空题', preview: ['1. __________', '2. __________'] },
   { type: 'solution', name: '解答题', preview: ['1.', '____________', '____________'] },
-  { type: 'comprehensive', name: '综合题', preview: ['（1）填空题 ______', '（2）解答题', '________________'] },
+  { type: 'comprehensive', name: '综合题', preview: ['(1) [A] [B] [C] [D]', '(2) ___  ___  ___'] },
 ]
 
 export function QuestionTypeLibrary({ onAdd }: { onAdd: (type: QuestionGroupType) => void }) {
