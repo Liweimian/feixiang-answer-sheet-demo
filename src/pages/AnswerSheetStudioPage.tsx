@@ -88,11 +88,11 @@ function totalQuestionScore(blocks: AnswerBlock[]): number {
   return blocks.reduce((total, block) => total + (isQuestionBlockKind(block.kind) ? block.score ?? 0 : 0), 0)
 }
 
-function shiftQuestionNumbers(blocks: AnswerBlock[], after: number): AnswerBlock[] {
+function shiftQuestionNumbers(blocks: AnswerBlock[], after: number, amount = 1): AnswerBlock[] {
   const shiftKeys = <T,>(entries?: Record<string, T>) => entries && Object.fromEntries(Object.entries(entries).map(([key, value]) => {
     const [number, ...suffix] = key.split('.')
     const parsed = Number(number)
-    return [Number.isInteger(parsed) && parsed > after ? [parsed + 1, ...suffix].join('.') : key, value]
+    return [Number.isInteger(parsed) && parsed > after ? [parsed + amount, ...suffix].join('.') : key, value]
   }))
   return blocks.map((block) => {
     if (!isQuestionBlockKind(block.kind)) return block
@@ -100,12 +100,12 @@ function shiftQuestionNumbers(blocks: AnswerBlock[], after: number): AnswerBlock
     if (!numbers.some((number) => number > after)) return block
     const draft = block.questionGroupDraft && structuredClone(block.questionGroupDraft)
     if (draft) {
-      draft.items = draft.items.map((item) => ({ ...item, number: item.number > after ? item.number + 1 : item.number }))
+      draft.items = draft.items.map((item) => ({ ...item, number: item.number > after ? item.number + amount : item.number }))
       draft.startNumber = draft.items[0]?.number ?? draft.startNumber
     }
     return {
       ...block,
-      range: formatQuestionRange(numbers.map((number) => number > after ? number + 1 : number)),
+      range: formatQuestionRange(numbers.map((number) => number > after ? number + amount : number)),
       questionGroupDraft: draft,
       questionScores: shiftKeys(block.questionScores),
       partialCreditScores: shiftKeys(block.partialCreditScores),
@@ -113,6 +113,8 @@ function shiftQuestionNumbers(blocks: AnswerBlock[], after: number): AnswerBlock
       referenceAnswers: shiftKeys(block.referenceAnswers),
       questionLineCounts: shiftKeys(block.questionLineCounts),
       answerSlotSettings: shiftKeys(block.answerSlotSettings),
+      questionPrefixes: shiftKeys(block.questionPrefixes),
+      mergedParts: block.mergedParts ? shiftQuestionNumbers(block.mergedParts, after, amount) : undefined,
     }
   })
 }
@@ -408,6 +410,46 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     setSelectedBlockId(nextBlock.id)
     setQuestionGroupOpen(false)
     MetisMessage.success(`已添加“${draft.title}”`)
+  }
+
+  const mixedPart = (type: QuestionGroupType, start: number, count: number, sourceBlocks: AnswerBlock[]) => {
+    const draft = createLibraryDraft(type, start)
+    draft.items = Array.from({ length: count }, (_, index) => ({ ...draft.items[0], number: start + index }))
+    draft.questionCount = count
+    draft.totalScore = draft.items.reduce((sum, item) => sum + item.score, 0)
+    const part = buildQuestionGroup(draft, sourceBlocks)
+    return { ...part, answerAreaOverride: true }
+  }
+
+  const addMixedGroup = () => {
+    const start = Math.max(0, ...blocks.flatMap((block) => questionNumbers(block.range))) + 1
+    const fill = { ...mixedPart('fill', start, 1, blocks), answerSlotSettings: { [`${start}.1`]: { style: 'tian' as const, count: 16 } } }
+    const choice = { ...mixedPart('single', start + 1, 4, [...blocks, fill]), page: fill.page, canvasY: (fill.canvasY ?? 0) + fill.height }
+    const solution = { ...mixedPart('solution', start + 5, 2, [...blocks, fill, choice]), page: fill.page, canvasY: (choice.canvasY ?? 0) + choice.height }
+    const merged = mergeSelectedBlocks([...blocks, fill, choice, solution], [fill.id, choice.id, solution.id])
+    const nextBlocks = merged.map((block) => block.id === fill.id ? { ...block, kind: 'mixed' as const, title: '基础·运用', mixedGroup: true } : block)
+    commitBlocks(nextBlocks)
+    setSelectedBlockId(fill.id)
+    setActivePage(fill.page)
+    MetisMessage.success('已添加混合题组；选中后点击左侧题型可继续加入')
+  }
+
+  const addLibraryType = (type: QuestionGroupType) => {
+    const target = blocks.find((block) => block.id === selectedBlockId && block.mixedGroup)
+    if (!target) {
+      addQuestionGroup(createLibraryDraft(type, Math.max(0, ...blocks.flatMap((block) => questionNumbers(block.range))) + 1))
+      return
+    }
+    const end = Math.max(0, ...questionNumbers(target.range))
+    const count = createLibraryDraft(type, end + 1).questionCount
+    const shifted = shiftQuestionNumbers(blocks, end, count)
+    const updatedTarget = shifted.find((block) => block.id === target.id)!
+    const part = mixedPart(type, end + 1, count, shifted)
+    const merged = mergeSelectedBlocks([...shifted, { ...part, page: updatedTarget.page, canvasY: (updatedTarget.canvasY ?? 0) + updatedTarget.height }], [target.id, part.id])
+    const nextBlocks = merged.map((block) => block.id === target.id ? { ...block, kind: 'mixed' as const, title: target.title, mixedGroup: true } : block)
+    commitBlocks(nextBlocks)
+    setSelectedBlockId(target.id)
+    MetisMessage.success(`已将${part.title}加入“${target.title}”`)
   }
 
   const applyStructure = (current: AnswerBlock, draft: QuestionGroupDraft, previous: QuestionGroupDraft, deletedNumber?: number, removedSubIndex?: number, editedNumber?: number, solutionBatch = false, bulkRemovedParts?: ReadonlyMap<number, readonly number[]>, sourceBlocks = blocks) => {
@@ -1152,7 +1194,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onAnswers={() => setObjectiveAnswerOpen(true)}
         />
         <div className={`ai-editor-layout editor-layout-without-assistant ${!fromPaper ? 'has-question-library' : ''}`}>
-        {!fromPaper && <QuestionTypeLibrary subject={paper.subject} onAdd={(type) => addQuestionGroup(createLibraryDraft(type, suggestedQuestionStart))} />}
+        {!fromPaper && <QuestionTypeLibrary subject={paper.subject} onAdd={addLibraryType} onAddMixed={addMixedGroup} targetMixed={Boolean(blocks.find((block) => block.id === selectedBlockId)?.mixedGroup)} />}
         <EditorWorkbench
               document={document}
               rulePacks={rulePacks}

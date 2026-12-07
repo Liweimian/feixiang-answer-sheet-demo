@@ -164,6 +164,7 @@ export interface AnswerBlock {
   locked?: boolean
   hint?: string
   mergedParts?: AnswerBlock[]
+  mixedGroup?: boolean
 }
 
 export type QuestionGroupType = 'single' | 'multiple' | 'judge' | 'fill' | 'solution' | 'essay' | 'comprehensive'

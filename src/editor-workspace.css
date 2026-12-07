@@ -1571,6 +1571,7 @@
 }
 .question-type-library h2 { margin: 0 0 16px; color: #303a55; font-size: 14px; font-weight: 600; }
 .question-type-library-items { display: grid; gap: 10px; }
+.mixed-library-hint { margin: 0 0 10px; padding: 9px 10px; border: 1px solid #c8c0f4; border-radius: 8px; background: #f4f1ff; color: #5146b0; font-size: 12px; line-height: 1.5; }
 .question-type-library-items > button { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 82px; padding: 7px; border: 1px solid #ece9f5; border-radius: 10px; background: #fff; color: #303a55; font: inherit; cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
 .question-type-library-preview { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; height: 66px; padding: 8px; border-radius: 6px; background: #f6f5fa; color: #626d85; text-align: left; font-size: 9px; line-height: 1.5; white-space: pre; overflow: hidden; }
 .question-type-library-items > button:hover .question-type-library-preview,
