@@ -201,7 +201,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
 
   const commitDocument = (nextDocument: AnswerSheetDocument) => {
     if (fromPaper && questionStructureSignature(nextDocument) !== questionStructureSignature(documentRef.current)) {
-      MetisMessage.info('题目结构已由试卷确定，可调整分值和作答样式')
+      MetisMessage.info('试卷已确定题目及小题数量，不能新增或删除')
       return
     }
     const version = ensureNextDraft()
@@ -412,6 +412,10 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
 
   const applyStructure = (current: AnswerBlock, draft: QuestionGroupDraft, previous: QuestionGroupDraft, deletedNumber?: number, removedSubIndex?: number, editedNumber?: number, solutionBatch = false, bulkRemovedParts?: ReadonlyMap<number, readonly number[]>, sourceBlocks = blocks) => {
     if (draft === previous) return false
+    if (fromPaper && JSON.stringify(draft.items.map((item) => [item.number, item.subquestionCount]).sort((a, b) => a[0] - b[0])) !== JSON.stringify(previous.items.map((item) => [item.number, item.subquestionCount]).sort((a, b) => a[0] - b[0]))) {
+      MetisMessage.info('试卷已确定题目及小题数量，不能新增或删除')
+      return false
+    }
     const numbers = new Set(draft.items.map((item) => item.number))
     const previousNumbers = new Set(previous.items.map((item) => item.number))
     const occupied = new Set(sourceBlocks.filter((block) => block.id !== current.id).flatMap((block) => questionNumbers(block.range)))
@@ -522,6 +526,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const handleQuestionAction = (id: string, number: number | undefined, action: string, value?: number, editedSubIndex?: number) => {
     const current = blocks.find((block) => block.id === id)
     if (!current || !canEditQuestionGroup(current)) return
+    if (fromPaper && ['insert-after', 'delete', 'delete-subquestion', 'add-subquestion'].includes(action)) return
     if (action === 'clear') {
       setStructure({ id })
       setCanvasQuestionSelection([])
@@ -556,37 +561,11 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     }
     if (number === undefined) return
     const draft = editableQuestionGroup(current)
-    if (!fromPaper && action.startsWith('subquestion-type:') && editedSubIndex !== undefined && draft.type === 'comprehensive') {
+    if (action.startsWith('subquestion-type:') && editedSubIndex !== undefined && draft.type === 'comprehensive') {
       const type = action.slice('subquestion-type:'.length)
       if (type === 'single' || type === 'multiple' || type === 'judge' || type === 'fill' || type === 'solution' || type === 'essay') {
         applyStructure(current, setGroupSubquestionType(draft, [{ number, subIndex: editedSubIndex }], type), draft)
       }
-      return
-    }
-    if (fromPaper && (action === 'score' || action === 'slot-score') && value !== undefined) {
-      const keys = questionNumbers(current.range).flatMap((question, index) => {
-        const slots = current.answerSlotCounts?.[index] ?? 0
-        return slots > 0 ? Array.from({ length: slots }, (_, slot) => `${question}.${slot + 1}`) : [String(question)]
-      })
-      const fallback = (current.score ?? 0) / Math.max(1, keys.length)
-      const scores = Object.fromEntries(keys.map((key) => [key, current.questionScores?.[key] ?? fallback]))
-      const key = editedSubIndex === undefined ? String(number) : `${number}.${editedSubIndex + 1}`
-      if (!(key in scores)) return
-      scores[key] = value
-      const nextScore = Math.round(Object.values(scores).reduce((sum, score) => sum + score, 0) * 100) / 100
-      let nextDraft = current.questionGroupDraft
-      if (nextDraft) {
-        if (action === 'slot-score' && editedSubIndex !== undefined) {
-          nextDraft = structuredClone(nextDraft)
-          const item = nextDraft.items.find((entry) => entry.number === number)
-          if (item) {
-            item.blankScores = Array.from({ length: item.blankCount }, (_, index) => scores[`${number}.${index + 1}`] ?? 0)
-            item.score = Math.round(item.blankScores.reduce((sum, score) => sum + score, 0) * 100) / 100
-          }
-          nextDraft.totalScore = nextScore
-        } else nextDraft = updateQuestionItem(nextDraft, number, { score: value }, editedSubIndex)
-      }
-      updateBlock(id, { questionScores: scores, score: nextScore, questionGroupDraft: nextDraft })
       return
     }
     if (action === 'slot-score' && value !== undefined && editedSubIndex !== undefined && draft.type === 'fill') {

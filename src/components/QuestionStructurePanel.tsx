@@ -247,9 +247,9 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
       }}>{workspaceBatchMode ? '全选本组' : '全选'}</MetisCheckbox>
       <div className="solution-selection-tools" aria-label="所选题目操作">
         <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={0} max={300} step={0.5} disabled={!count} value={scoreValue} placeholder={commonSelectedScore === undefined ? 'N' : String(commonSelectedScore)} aria-label="所选题目每题分值" title="输入分值，按回车或点击空白处应用" onChange={(event) => setScoreValue(event.currentTarget.value)} onBlur={(event) => commitSelectedScore(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setScoreValue(''); event.currentTarget.blur() } }} /> 分</label>
-        {!structureLocked && isChoice(draft.type) && <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} disabled={!count} value={optionValue} placeholder={commonSelectedOptionCount === undefined ? 'N' : String(commonSelectedOptionCount)} aria-label="所选题目每题选项数" title="输入选项数，按回车或点击空白处应用" onChange={(event) => setOptionValue(event.currentTarget.value)} onBlur={(event) => commitSelectedOptionCount(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setOptionValue(''); event.currentTarget.blur() } }} /> 个选项</label>}
+        {isChoice(draft.type) && <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} disabled={!count} value={optionValue} placeholder={commonSelectedOptionCount === undefined ? 'N' : String(commonSelectedOptionCount)} aria-label="所选题目每题选项数" title="输入选项数，按回车或点击空白处应用" onChange={(event) => setOptionValue(event.currentTarget.value)} onBlur={(event) => commitSelectedOptionCount(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setOptionValue(''); event.currentTarget.blur() } }} /> 个选项</label>}
         {!structureLocked && <label className={`solution-inline-score solution-inline-subparts ${count && addLimit >= 1 ? '' : 'is-disabled'}`}>每题 <input type="number" min={1} max={addLimit} step={1} disabled={!count || addLimit < 1} value={addQuantity} placeholder="N" aria-label="所选题目每题增加的小题数量" title="输入数量，按回车或点击空白处添加" onChange={(event) => setAddQuantity(event.currentTarget.value)} onBlur={(event) => commitAddQuantity(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setAddQuantity(''); event.currentTarget.blur() } }} /> 个小题</label>}
-        {!structureLocked && canSetBatchType && <PartTypeSelect label="设置所选小题的题型" placeholder="设置题型" allowEssay={subject === '语文'} onChange={(type) => {
+        {canSetBatchType && <PartTypeSelect label="设置所选小题的题型" placeholder="设置题型" allowEssay={subject === '语文'} onChange={(type) => {
           close()
           onUpdateSubquestionType(targets, type)
         }} />}
@@ -346,7 +346,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
         scrollToNewQuestion.current = onAddGroupQuestion()
       }}>新增一题</MetisButton>
     </div>}
-    {batchMode && !workspaceBatchMode && !structureLocked && (isChoice(draft.type) || draft.type === 'fill') && <details className="question-type-batch">
+    {batchMode && !workspaceBatchMode && (isChoice(draft.type) || draft.type === 'fill') && <details className="question-type-batch">
       <summary>批量设置{draft.type === 'fill' ? '空数与分值' : '选项'}</summary>
       <QuestionBatchSettings draft={draft} onApplyBatch={onApplyBatch} />
     </details>}
@@ -356,16 +356,17 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
 export function QuestionStructurePanel(props: QuestionStructurePanelProps) {
   const { draft } = props
   const [pendingCount, setPendingCount] = useState<number>()
+  const structureLocked = useStructureLock()
 
   return <div className="question-structure-panel config-questions-view solution-structure-panel">
     {!props.hideHeading && <header className="question-structure-heading">
       <div className="question-structure-heading-line">
         <strong title={draft.title}>{draft.title}</strong>
         <div className="question-structure-summary solution-structure-summary">
-        共 <InlineQuestionNumber label="本组题量" value={draft.questionCount} unit="道题" min={1} max={props.maxQuestionCount ?? 300} step={1} onCommit={(count) => {
+        共 {structureLocked ? `${draft.questionCount} 道题` : <InlineQuestionNumber label="本组题量" value={draft.questionCount} unit="道题" min={1} max={props.maxQuestionCount ?? 300} step={1} onCommit={(count) => {
           if (count < draft.questionCount) setPendingCount(count)
           else props.onResizeGroup(count)
-        }} />，共 {draft.totalScore} 分
+        }} />}，共 {draft.totalScore} 分
         </div>
       </div>
       {pendingCount !== undefined && <div className="solution-selection-confirm">

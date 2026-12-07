@@ -1336,7 +1336,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   const draggingQuestionRange = useRef(false)
   const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null)
   const [collapsedFillSubquestions, setCollapsedFillSubquestions] = useState<string[]>([])
-  const showQuestionDetails = structureLocked || structureTarget !== null && (expandedQuestion === structureTarget || questionSelection?.expandDetails === true && questionSelection.number === structureTarget)
+  const showQuestionDetails = structureTarget !== null && (expandedQuestion === structureTarget || questionSelection?.expandDetails === true && questionSelection.number === structureTarget)
   const splitQuestion = (number: number) => {
     setExpandedQuestion(number)
     setHoveredPreset(null)
@@ -1358,10 +1358,10 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
     })
   }, [selectedQuestionNumbers, block, solutionClickSelection, questionSelection?.number])
   const selectedSubType = structureSubTarget === null ? undefined : structureItem?.subquestionTypes?.[structureSubTarget]
-  const comprehensiveSubquestion = !structureLocked && block.questionGroupDraft?.type === 'comprehensive' && structureSubTarget !== null
+  const comprehensiveSubquestion = block.questionGroupDraft?.type === 'comprehensive' && structureSubTarget !== null
   const subquestionCount = structureItem?.subquestionCount ?? 0
   const selectedFillSubquestion = comprehensiveSubquestion && selectedSubType === 'fill' || isFillAnswerBlock && subquestionCount > 0 && structureSubTarget !== null
-  const inlineFillScore = !structureLocked && (isFillAnswerBlock && subquestionCount === 0 && structureSubTarget === null || selectedFillSubquestion)
+  const inlineFillScore = (isFillAnswerBlock && subquestionCount === 0 && structureSubTarget === null || selectedFillSubquestion)
   const inlineFillScores = inlineFillScore ? selectedFillSubquestion && structureSubTarget !== null
     ? structureItem?.subquestionBlankScores?.[structureSubTarget]
     : structureItem?.blankScores : undefined
@@ -1374,7 +1374,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
     ? inlineFillScores[0]
     : inlineFillScores?.length ? undefined : (selectedFillSubquestion && structureSubTarget !== null
       ? structureItem?.subquestionScores?.[structureSubTarget] ?? 0 : structureItem?.score ?? 0) / inlineFillCount
-  const selectedMultipleQuestion = !structureLocked && (block.objectiveMode === 'multiple' || selectedSubType === 'multiple')
+  const selectedMultipleQuestion = (block.objectiveMode === 'multiple' || selectedSubType === 'multiple')
   const isChoiceQuestion = block.kind === 'objective' && block.objectiveMode !== 'judge' && block.questionGroupDraft?.type !== 'judge' || selectedSubType === 'single' || selectedSubType === 'multiple'
   const selectedOptionCount = structureSubTarget === null ? structureItem?.optionCount : structureItem?.subquestionOptionCounts?.[structureSubTarget] ?? structureItem?.optionCount
   const fillSlotCount = isFillAnswerBlock && subquestionCount === 0
@@ -1451,7 +1451,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   const cannotDeleteHoveredSubquestion = hoveredPreset?.subIndex !== undefined && (hoveredPresetItem?.subquestionCount ?? 0) <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)
   const hoveredPresetScore = hoveredPreset?.subIndex === undefined ? hoveredPresetItem?.score
     : hoveredPresetItem?.subquestionScores?.[hoveredPreset.subIndex] ?? (hoveredPresetItem?.score ?? 0) / Math.max(1, hoveredPresetItem?.subquestionCount ?? 1)
-  const hoveredFill = !structureLocked && hoveredPreset && (block.answerVariant === 'fill' && hoveredPreset.subIndex === undefined
+  const hoveredFill = hoveredPreset && (block.answerVariant === 'fill' && hoveredPreset.subIndex === undefined
     || hoveredPreset.subIndex !== undefined && hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'fill')
   const hoveredBlankScores = hoveredFill ? hoveredPreset.subIndex === undefined
     ? hoveredPresetItem?.blankScores : hoveredPresetItem?.subquestionBlankScores?.[hoveredPreset.subIndex] : undefined
@@ -1665,7 +1665,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
       tabIndex={0}
       aria-label={`编辑${block.title}`}
     >
-      {hoveredQuestion !== null && structureTarget !== null && !batchSelectionMode && selectedQuestionNumbers.length <= 1 && onQuestionAction && <div className={`question-structure-tools ${showQuestionDetails && showQuestionDetailRows ? '' : 'is-compact'} ${structureLocked && !hasMultipleFillSlots ? 'is-score-only' : ''} ${block.questionGroupDraft?.type === 'comprehensive' ? 'is-comprehensive' : ''} ${comprehensiveSubquestion || selectedMultipleQuestion || isFillAnswerBlock ? 'has-inline-question-settings' : ''}`} style={{ top: structureAnchor.top, left: structureAnchor.left }} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      {hoveredQuestion !== null && structureTarget !== null && !batchSelectionMode && selectedQuestionNumbers.length <= 1 && onQuestionAction && <div className={`question-structure-tools ${showQuestionDetails && showQuestionDetailRows ? '' : 'is-compact'} ${block.questionGroupDraft?.type === 'comprehensive' ? 'is-comprehensive' : ''} ${comprehensiveSubquestion || selectedMultipleQuestion || isFillAnswerBlock ? 'has-inline-question-settings' : ''}`} style={{ top: structureAnchor.top, left: structureAnchor.left }} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         <div className="question-structure-toolbar-head">
           <strong>{structureTarget}{structureSubTarget !== null ? `（${structureSubTarget + 1}）` : '.'}</strong>
           {structureHasMore ? <button type="button" className="question-score-summary" aria-expanded={showQuestionDetailRows ? showQuestionDetails : fillSettingsOpen} aria-label={`第${structureTarget}题${structureNeedsTotal ? '共' : ''}${structureSummaryScore}分，展开设置`} title="展开分值与小题设置" onClick={() => {
@@ -1676,7 +1676,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             else setInlineFillSettingsKey((current) => current === fillSettingsKey ? null : fillSettingsKey)
           }}>{structureNeedsTotal && '共'} <b>{structureSummaryScore}</b> 分 <ChevronDown size={13} /></button> : <span className="question-score-summary is-direct"><InlineQuestionNumber value={structureSummaryScore} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, inlineFillScore ? 'blank-score' : hasMultipleFillSlots ? 'slot-score' : 'score', score, structureSubTarget ?? undefined)} /></span>}
           <div className="question-structure-title-actions">
-            {!structureLocked && <>
+            {<>
               {(inlineFillScore || comprehensiveSubquestion || selectedMultipleQuestion) && !showQuestionDetailRows && <span className="question-fill-settings-action question-fill-settings-anchor">
                 {structureHasMore && fillSettingsOpen && <div className={`question-fill-settings-menu ${comprehensiveSubquestion && selectedSubType === 'multiple' ? 'is-multiple-choice' : ''}`} role="group" aria-label={inlineFillScore ? '填空与分值设置' : '小题设置'} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
                   {comprehensiveSubquestion && <label>题型<select aria-label={`第${structureTarget}题第${structureSubTarget + 1}小题题型`} value={selectedSubType ?? 'solution'} onChange={(event) => onQuestionAction(structureTarget, `subquestion-type:${event.currentTarget.value}`, undefined, structureSubTarget)}><option value="single">单选题</option><option value="multiple">多选题</option><option value="judge">判断题</option><option value="fill">填空题</option><option value="solution">解答题</option>{selectedSubType === 'essay' && <option value="essay">作文题</option>}</select></label>}
@@ -1689,12 +1689,12 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
                   <button type="button" className="question-fill-settings-confirm" onClick={() => setInlineFillSettingsKey(null)}>确定</button>
                 </div>}
               </span>}
-              <button type="button" className="question-structure-add question-option-action" disabled={subquestionCount >= 20} aria-label={subquestionCount > 0 ? '新增小题' : '拆分小题'} data-tooltip={subquestionCount >= 20 ? '最多 20 个小题' : subquestionCount > 0 ? '新增小题' : '拆分小题'} title={subquestionCount >= 20 ? '最多 20 个小题' : subquestionCount > 0 ? '新增小题' : '拆分小题'} onClick={() => splitQuestion(structureTarget)}><Network size={18} /></button>
+              {!structureLocked && <button type="button" className="question-structure-add question-option-action" disabled={subquestionCount >= 20} aria-label={subquestionCount > 0 ? '新增小题' : '拆分小题'} data-tooltip={subquestionCount >= 20 ? '最多 20 个小题' : subquestionCount > 0 ? '新增小题' : '拆分小题'} title={subquestionCount >= 20 ? '最多 20 个小题' : subquestionCount > 0 ? '新增小题' : '拆分小题'} onClick={() => splitQuestion(structureTarget)}><Network size={18} /></button>}
               {isChoiceQuestion && <>
                 <button type="button" className="question-structure-add question-option-action" disabled={(selectedOptionCount ?? 4) >= MAX_CHOICE_OPTIONS} aria-label="增加一个选项" data-tooltip="增加一个选项：A–D 变为 A–E" onClick={() => onQuestionAction(structureTarget, 'add-option', structureSubTarget ?? undefined)}><span className="question-option-action-icon" aria-hidden="true">A＋</span></button>
                 <button type="button" className="question-structure-add question-option-action" disabled={(selectedOptionCount ?? 4) <= MIN_CHOICE_OPTIONS} aria-label="减少一个选项" data-tooltip="减少一个选项：A–D 变为 A–C" onClick={() => onQuestionAction(structureTarget, 'remove-option', structureSubTarget ?? undefined)}><span className="question-option-action-icon" aria-hidden="true">A－</span></button>
               </>}
-              <button type="button" className="question-structure-add question-option-action" aria-label="插入题目" data-tooltip="插入题目" title="插入题目" onClick={() => onQuestionAction(structureTarget, 'insert-after')}><Plus size={16} /></button>
+              {!structureLocked && <button type="button" className="question-structure-add question-option-action" aria-label="插入题目" data-tooltip="插入题目" title="插入题目" onClick={() => onQuestionAction(structureTarget, 'insert-after')}><Plus size={16} /></button>}
               {hasAnswerSettings && <span className="question-answer-action">
                 <button type="button" className="question-structure-add question-option-action" aria-label="作答设置" aria-expanded={(isFillAnswerBlock || selectedFillSubquestion) && inlineAnswerMenu === structureTarget} data-tooltip="设置本题作答区" title="作答设置" onClick={() => {
                   if (isFillAnswerBlock || selectedFillSubquestion) { setInlineFillSettingsKey(null); setExpandedQuestion(null); setSettingsPanel(null); setInlineAnswerMenu((current) => current === structureTarget ? null : structureTarget) }
@@ -1742,7 +1742,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
                   </div>
                 })()}
               </span>}
-              <button type="button" className="question-structure-row-delete" disabled={structureSubTarget !== null && subquestionCount <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)} aria-label={structureSubTarget === null ? `删除第 ${structureTarget} 题` : `删除第 ${structureTarget} 题第 ${structureSubTarget + 1} 小题`} title={structureSubTarget === null ? '删除本题（可撤销）' : '删除本小题（可撤销）'} onClick={() => onQuestionAction(structureTarget, structureSubTarget === null ? 'delete' : 'delete-subquestion', undefined, structureSubTarget ?? undefined)}><Trash2 size={16} /></button>
+              {!structureLocked && <button type="button" className="question-structure-row-delete" disabled={structureSubTarget !== null && subquestionCount <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)} aria-label={structureSubTarget === null ? `删除第 ${structureTarget} 题` : `删除第 ${structureTarget} 题第 ${structureSubTarget + 1} 小题`} title={structureSubTarget === null ? '删除本题（可撤销）' : '删除本小题（可撤销）'} onClick={() => onQuestionAction(structureTarget, structureSubTarget === null ? 'delete' : 'delete-subquestion', undefined, structureSubTarget ?? undefined)}><Trash2 size={16} /></button>}
             </>}
             <button type="button" aria-label="关闭题目操作" onClick={() => { suppressedHoverQuestion.current = `${structureTarget}:${structureSubTarget ?? ''}`; setExpandedQuestion(null); setHoveredQuestion(null); if (questionSelection?.number !== undefined) onQuestionAction(undefined, 'clear') }}>×</button>
           </div>
@@ -1753,7 +1753,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             onUndo()
           }}><Undo2 size={13} /> 撤销删除</button>
         </div>}
-        {showQuestionDetails && showQuestionDetailRows && (!structureLocked || hasMultipleFillSlots) && <div className="question-structure-rows">
+        {showQuestionDetails && showQuestionDetailRows && <div className="question-structure-rows">
           {hasMultipleFillSlots && <div className="question-structure-fill-summary">
             <InlineQuestionNumber value={fillSlotCount} label={`第${structureTarget}题小题数`} unit="个小题" min={1} max={20} step={1} onCommit={(count) => onQuestionAction(structureTarget, 'blank-count', count)} />
             <InlineQuestionNumber value={structureItem?.score} label={`第${structureTarget}题总分`} unit="分" min={0} max={300} step={0.5} onCommit={(score) => onQuestionAction(structureTarget, 'score', score)} />
@@ -1799,7 +1799,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
                 />)}
                 {fillSubquestion && blanks > 1 && <><span className="question-fill-total-score">共 {score} 分</span><label className="question-uniform-blank-score">统一每空 <InlineQuestionNumber value={structureItem?.subquestionBlankScores?.[index]?.every((value) => value === structureItem.subquestionBlankScores?.[index]?.[0]) ? structureItem.subquestionBlankScores[index][0] : undefined} label={`${rowLabel}统一每空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(value) => onQuestionAction(structureTarget, 'blank-score', value, index)} /></label><button type="button" className="question-fill-expand" aria-expanded={fillSubExpanded} aria-label={`${fillSubExpanded ? '收起' : '展开'}${rowLabel}逐空分值`} onClick={() => setCollapsedFillSubquestions((current) => current.includes(fillSubKey) ? current.filter((key) => key !== fillSubKey) : [...current, fillSubKey])}><ChevronDown size={14} /></button></>}
               </div>
-              {index !== undefined && !hasMultipleFillSlots && <button type="button" className="question-structure-row-delete"
+              {!structureLocked && index !== undefined && !hasMultipleFillSlots && <button type="button" className="question-structure-row-delete"
                 disabled={subquestionCount <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)}
                 aria-label={`删除${rowLabel}`}
                 title={block.questionGroupDraft?.type === 'comprehensive' && subquestionCount <= 2 ? '综合题至少保留两道小题' : `删除${rowLabel}`}
@@ -1816,7 +1816,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             </div>
           })}
         </div>}
-        {showQuestionDetails && showQuestionDetailRows && (!structureLocked || hasMultipleFillSlots) && <div className="question-structure-toolbar-footer">
+        {showQuestionDetails && showQuestionDetailRows && <div className="question-structure-toolbar-footer">
           <button type="button" className="question-structure-confirm" onClick={() => { suppressedHoverQuestion.current = `${structureTarget}:${structureSubTarget ?? ''}`; setExpandedQuestion(null); setHoveredQuestion(null); if (questionSelection?.number !== undefined) onQuestionAction(undefined, 'clear') }}>确定</button>
         </div>}
       </div>}
@@ -1828,14 +1828,14 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             {hoveredPreset.subIndex === undefined && (hoveredPresetItem?.subquestionCount ?? 0) > 0 && Array.from({ length: hoveredPresetItem?.subquestionCount ?? 0 }, (_, index) => <label key={index}>小题（{index + 1}）<InlineQuestionNumber value={hoveredPresetItem?.subquestionScores?.[index] ?? 0} label={`第${hoveredPreset.number}题第${index + 1}小题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(hoveredPreset.number, 'score', score, index)} /></label>)}
             {block.questionGroupDraft?.type === 'comprehensive' && hoveredPreset.subIndex !== undefined && <label>题型<select aria-label={`第${hoveredPreset.number}题第${hoveredPreset.subIndex + 1}小题题型`} value={hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] ?? 'solution'} onChange={(event) => onQuestionAction(hoveredPreset.number, `subquestion-type:${event.currentTarget.value}`, undefined, hoveredPreset.subIndex)}><option value="single">单选题</option><option value="multiple">多选题</option><option value="judge">判断题</option><option value="fill">填空题</option><option value="solution">解答题</option></select></label>}
             {block.questionGroupDraft?.type === 'comprehensive' && hoveredPreset.subIndex !== undefined && (hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'single' || hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'multiple') && <label><InlineQuestionNumber value={hoveredPresetItem?.subquestionOptionCounts?.[hoveredPreset.subIndex] ?? hoveredPresetItem?.optionCount ?? 4} label={`第${hoveredPreset.number}题第${hoveredPreset.subIndex + 1}小题选项数`} unit="个选项" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} alwaysShowStepper onCommit={(count) => onQuestionAction(hoveredPreset.number, 'option-count', count, hoveredPreset.subIndex)} /></label>}
-            {!structureLocked && (block.objectiveMode === 'multiple' || hoveredPreset.subIndex !== undefined && hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'multiple') && <label>少选得 <InlineQuestionNumber value={hoveredPreset.subIndex === undefined ? hoveredPresetItem?.partialScore ?? 0 : hoveredPresetItem?.subquestionPartialScores?.[hoveredPreset.subIndex] ?? hoveredPresetItem?.partialScore ?? 0} label={`第${hoveredPreset.number}题少选得分`} unit="分" min={0} max={hoveredPresetScore} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(hoveredPreset.number, 'partial-score', score, hoveredPreset.subIndex)} /></label>}
+            {(block.objectiveMode === 'multiple' || hoveredPreset.subIndex !== undefined && hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'multiple') && <label>少选得 <InlineQuestionNumber value={hoveredPreset.subIndex === undefined ? hoveredPresetItem?.partialScore ?? 0 : hoveredPresetItem?.subquestionPartialScores?.[hoveredPreset.subIndex] ?? hoveredPresetItem?.partialScore ?? 0} label={`第${hoveredPreset.number}题少选得分`} unit="分" min={0} max={hoveredPresetScore} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(hoveredPreset.number, 'partial-score', score, hoveredPreset.subIndex)} /></label>}
             {hoveredFill && <><label>空数 <InlineQuestionNumber value={hoveredBlankCount} label={`第${hoveredPreset.number}题空数`} unit="个空" min={1} max={20} step={1} alwaysShowStepper onCommit={(count) => onQuestionAction(hoveredPreset.number, 'blank-count', count, hoveredPreset.subIndex)} /></label>{hoveredBlankCount === 1 ? <label>分值 <InlineQuestionNumber value={hoveredBlankScores?.[0] ?? hoveredPresetScore} label={`第${hoveredPreset.number}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(hoveredPreset.number, 'blank-score', score, hoveredPreset.subIndex)} /></label> : <><label className="question-hover-uniform-score">统一每空 <InlineQuestionNumber value={hoveredPerBlankScore} label={`第${hoveredPreset.number}题统一每空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(hoveredPreset.number, 'blank-score', score, hoveredPreset.subIndex)} /></label><div className="question-blank-score-list">{Array.from({ length: hoveredBlankCount }, (_, blankIndex) => <div className="question-blank-score-row" key={blankIndex}><span>空{circledNumbers[blankIndex] ?? blankIndex + 1}</span><InlineQuestionNumber value={hoveredBlankScores?.[blankIndex] ?? (hoveredPresetScore ?? 0) / hoveredBlankCount} label={`第${hoveredPreset.number}题第${blankIndex + 1}空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(hoveredPreset.number, hoveredPreset.subIndex === undefined ? 'slot-score' : `comprehensive-blank-score:${blankIndex}`, score, hoveredPreset.subIndex === undefined ? blankIndex : hoveredPreset.subIndex)} /><button type="button" className="question-blank-delete" title={`删除空${blankIndex + 1}`} aria-label={`删除第${hoveredPreset.number}题第${blankIndex + 1}空`} onClick={() => onQuestionAction(hoveredPreset.number, `delete-blank:${blankIndex}`, undefined, hoveredPreset.subIndex)}><Trash2 size={14} /></button></div>)}</div></>}</>}
             <button type="button" className="question-fill-settings-confirm" onClick={() => setInlineFillSettingsKey(null)}>确定</button>
           </div>}
         </span>
-        {!structureLocked && <>
-          <button type="button" disabled={(hoveredPresetItem?.subquestionCount ?? 0) >= 20} title={(hoveredPresetItem?.subquestionCount ?? 0) >= 20 ? '最多 20 个小题' : (hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} aria-label={(hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} onClick={() => splitQuestion(hoveredPreset.number)}><Network size={16} /></button>
-          <button type="button" title="插入题目" aria-label="插入题目" onClick={() => onQuestionAction(hoveredPreset.number, 'insert-after')}><Plus size={16} /></button>
+        <>
+          {!structureLocked && <button type="button" disabled={(hoveredPresetItem?.subquestionCount ?? 0) >= 20} title={(hoveredPresetItem?.subquestionCount ?? 0) >= 20 ? '最多 20 个小题' : (hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} aria-label={(hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} onClick={() => splitQuestion(hoveredPreset.number)}><Network size={16} /></button>}
+          {!structureLocked && <button type="button" title="插入题目" aria-label="插入题目" onClick={() => onQuestionAction(hoveredPreset.number, 'insert-after')}><Plus size={16} /></button>}
           {hasAnswerSettings && <button type="button" title="作答设置" aria-label="作答设置" onClick={() => {
             if (hoveredPreset.subIndex !== undefined && hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'fill') {
               setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex })
@@ -1846,8 +1846,8 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             } else openQuestionSettings(hoveredPreset.number, 'answer')
           }}><Pencil size={16} /></button>}
           {hoveredPreset.subIndex !== undefined && hoveredFill && hoveredBlankCount > 1 && <button type="button" title="空序号设置" aria-label="空序号设置" onClick={() => { setHoveredPreset(null); setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex ?? null }); openInlineNumberSettings(hoveredPreset.number, hoveredPreset.subIndex) }}><ListOrdered size={16} /></button>}
-          <button type="button" className="danger" disabled={cannotDeleteHoveredSubquestion} title={cannotDeleteHoveredSubquestion ? '综合题至少保留两道小题' : hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} aria-label={hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} onClick={() => onQuestionAction(hoveredPreset.number, hoveredPreset.subIndex === undefined ? 'delete' : 'delete-subquestion', undefined, hoveredPreset.subIndex)}><Trash2 size={15} /></button>
-        </>}
+          {!structureLocked && <button type="button" className="danger" disabled={cannotDeleteHoveredSubquestion} title={cannotDeleteHoveredSubquestion ? '综合题至少保留两道小题' : hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} aria-label={hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} onClick={() => onQuestionAction(hoveredPreset.number, hoveredPreset.subIndex === undefined ? 'delete' : 'delete-subquestion', undefined, hoveredPreset.subIndex)}><Trash2 size={15} /></button>}
+        </>
         <button type="button" title="关闭操作" aria-label="关闭操作" onClick={() => setHoveredPreset(null)}>×</button>
       </div>}
       <span className="block-drag-handle" aria-label={`自由拖动${block.title}`} role="button" tabIndex={0} onPointerDown={beginMove}><GripVertical size={13} /></span>

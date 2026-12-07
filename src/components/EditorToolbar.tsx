@@ -52,7 +52,7 @@ export function EditorToolbar(props: EditorToolbarProps) {
         <div className="editor-paper-title">
           <strong>{props.paper.title}</strong>
         </div>
-        {!props.fromPaper && <div className="editor-stage-subject" ref={subjectMenuRef}>
+        {<div className="editor-stage-subject" ref={subjectMenuRef}>
           <button type="button" className="editor-stage-subject-trigger" aria-label="切换学段和学科" aria-expanded={subjectMenuOpen} onClick={() => { setMenuStage(currentStage); setSubjectMenuOpen((open) => !open) }}>{currentStage} / {props.paper.subject}<ChevronDown size={15} /></button>
           {subjectMenuOpen && <div className="editor-stage-subject-menu">
             <div className="editor-stage-options">{['小学', '初中', '高中'].map((stage) => <button type="button" key={stage} className={menuStage === stage ? 'active' : ''} onClick={() => setMenuStage(stage)}>{stage}<ChevronRight size={15} /></button>)}</div>
@@ -62,7 +62,7 @@ export function EditorToolbar(props: EditorToolbarProps) {
         <div className="toolbar-spacer" />
         {props.onUploadedOriginal && <MetisButton type="bordered" icon={<Eye size={16} />} onClick={props.onUploadedOriginal}>查看原卷</MetisButton>}
         {props.onLinkOriginal && <MetisButton type="bordered" icon={<Link2 size={16} />} onClick={props.onLinkOriginal}>关联原卷</MetisButton>}
-        {!props.fromPaper && <MetisButton type="bordered" icon={<ListChecks size={16} />} disabled={!props.hasAnswerBlocks} onClick={props.onAnswers}>设置答案</MetisButton>}
+        {<MetisButton type="bordered" icon={<ListChecks size={16} />} disabled={!props.hasAnswerBlocks} onClick={props.onAnswers}>设置答案</MetisButton>}
         <MetisButton type="bordered" icon={<Eye size={16} />} onClick={props.onPreview}>预览</MetisButton>
         {!props.fromPaper && <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
         {!props.fromPaper && <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>}

@@ -1556,7 +1556,7 @@
 }
 .group-workspace-batch-actions input { width: 76px; }
 
-.paper-structure-locked :is(.question-structure-add, .question-structure-row-delete, .solution-row-actions, .solution-selection-add, .solution-selection-delete, .solution-batch-footer, .question-type-batch, .group-part-type) { display: none !important; }
+.paper-structure-locked :is(.solution-row-actions, .solution-selection-add, .solution-selection-delete, .solution-batch-footer) { display: none !important; }
 
 .stage-editor .ai-editor-layout.has-question-library { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 0; overflow: hidden; }
 .stage-editor .has-question-library > .editor-workbench-wrap { grid-column: 2; grid-row: 1; }
