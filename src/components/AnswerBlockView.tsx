@@ -692,6 +692,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   const [inlineFillSettingsKey, setInlineFillSettingsKey] = useState<string | null>(null)
   const [inlineNumberMenu, setInlineNumberMenu] = useState<number | null>(null)
   const [settingsQuestion, setSettingsQuestion] = useState<number | null>(null)
+  const [questionAnswerPosition, setQuestionAnswerPosition] = useState({ top: 0, left: 8 })
   const [settingsBlankTarget, setSettingsBlankTarget] = useState<{ number: number; subIndex?: number } | null>(null)
   const [activeSlotKey, setActiveSlotKey] = useState<string | null>(null)
   const [slotNumberDrafts, setSlotNumberDrafts] = useState<string[]>([])
@@ -779,7 +780,18 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
     setSettingsPanel('answer')
   }
 
-  const openQuestionSettings = (number: number, panel: 'answer' | 'subquestion') => {
+  const openQuestionSettings = (number: number, panel: 'answer' | 'subquestion', trigger?: HTMLElement) => {
+    const root = blockRef.current
+    const toolbar = trigger?.closest<HTMLElement>('.question-structure-tools, .question-hover-tools')
+    if (root && toolbar) {
+      const rootBounds = root.getBoundingClientRect()
+      const toolbarBounds = toolbar.getBoundingClientRect()
+      const scale = rootBounds.width / root.offsetWidth || 1
+      setQuestionAnswerPosition({
+        top: (toolbarBounds.bottom - rootBounds.top) / scale + 4,
+        left: Math.max(8, Math.min(root.offsetWidth - 408, (toolbarBounds.left - rootBounds.left) / scale)),
+      })
+    }
     openAnswerSettings()
     setInlineFillSettingsKey(null)
     setExpandedQuestion(null)
@@ -1435,18 +1447,6 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
     })
   }, [selected, questionSelection?.number, questionSelection?.subIndex, hoveredQuestion, block, locked, onQuestionAction])
   const blankAnswerHtml = hasEditableBlankStructure ? (block.answerRichText === undefined ? defaultBlankAnswerHtml(block) : syncComprehensiveBlankControls(joinLegacyBlankAnswerRows(block.answerRichText), block)) : (block.answerRichText ?? '')
-  const answerPopoverPosition = (() => {
-    const root = blockRef.current
-    const toolbar = root?.querySelector<HTMLElement>('.question-structure-tools')
-    if (!root || !toolbar) return { top: structureAnchor.top + 48, left: structureAnchor.left }
-    const rootBounds = root.getBoundingClientRect()
-    const toolbarBounds = toolbar.getBoundingClientRect()
-    const scale = rootBounds.width / root.offsetWidth || 1
-    return {
-      top: (toolbarBounds.bottom - rootBounds.top) / scale + 4,
-      left: Math.max(8, Math.min(root.offsetWidth - 408, (toolbarBounds.left - rootBounds.left) / scale)),
-    }
-  })()
   const hoveredPresetItem = hoveredPreset ? editableQuestionGroup(block).items.find((item) => item.number === hoveredPreset.number) : undefined
   const cannotDeleteHoveredSubquestion = hoveredPreset?.subIndex !== undefined && (hoveredPresetItem?.subquestionCount ?? 0) <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)
   const hoveredPresetScore = hoveredPreset?.subIndex === undefined ? hoveredPresetItem?.score
@@ -1696,9 +1696,9 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
               </>}
               {!structureLocked && <button type="button" className="question-structure-add question-option-action" aria-label="插入题目" data-tooltip="插入题目" title="插入题目" onClick={() => onQuestionAction(structureTarget, 'insert-after')}><Plus size={16} /></button>}
               {hasAnswerSettings && <span className="question-answer-action">
-                <button type="button" className="question-structure-add question-option-action" aria-label="作答设置" aria-expanded={(isFillAnswerBlock || selectedFillSubquestion) && inlineAnswerMenu === structureTarget} data-tooltip="设置本题作答区" title="作答设置" onClick={() => {
+                <button type="button" className="question-structure-add question-option-action" aria-label="作答设置" aria-expanded={(isFillAnswerBlock || selectedFillSubquestion) && inlineAnswerMenu === structureTarget} data-tooltip="设置本题作答区" title="作答设置" onClick={(event) => {
                   if (isFillAnswerBlock || selectedFillSubquestion) { setInlineFillSettingsKey(null); setExpandedQuestion(null); setSettingsPanel(null); setInlineAnswerMenu((current) => current === structureTarget ? null : structureTarget) }
-                  else openQuestionSettings(structureTarget, 'answer')
+                  else openQuestionSettings(structureTarget, 'answer', event.currentTarget)
                 }}><Pencil size={16} /><ChevronDown size={12} /></button>
                 {(isFillAnswerBlock || selectedFillSubquestion) && inlineAnswerMenu === structureTarget && <div className="question-answer-menu" role="group" aria-label={`第${structureTarget}题作答设置`} onPointerDown={(event) => event.stopPropagation()}>
                   {(selectedFillSubquestion && structureSubTarget !== null
@@ -1836,14 +1836,14 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
         <>
           {!structureLocked && <button type="button" disabled={(hoveredPresetItem?.subquestionCount ?? 0) >= 20} title={(hoveredPresetItem?.subquestionCount ?? 0) >= 20 ? '最多 20 个小题' : (hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} aria-label={(hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} onClick={() => splitQuestion(hoveredPreset.number)}><Network size={16} /></button>}
           {!structureLocked && <button type="button" title="插入题目" aria-label="插入题目" onClick={() => onQuestionAction(hoveredPreset.number, 'insert-after')}><Plus size={16} /></button>}
-          {hasAnswerSettings && <button type="button" title="作答设置" aria-label="作答设置" onClick={() => {
+          {hasAnswerSettings && <button type="button" title="作答设置" aria-label="作答设置" onClick={(event) => {
             if (hoveredPreset.subIndex !== undefined && hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'fill') {
               setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex })
               setHoveredPreset(null)
               setInlineFillSettingsKey(null)
               setSettingsPanel(null)
               setInlineAnswerMenu(hoveredPreset.number)
-            } else openQuestionSettings(hoveredPreset.number, 'answer')
+            } else openQuestionSettings(hoveredPreset.number, 'answer', event.currentTarget)
           }}><Pencil size={16} /></button>}
           {hoveredPreset.subIndex !== undefined && hoveredFill && hoveredBlankCount > 1 && <button type="button" title="空序号设置" aria-label="空序号设置" onClick={() => { setHoveredPreset(null); setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex ?? null }); openInlineNumberSettings(hoveredPreset.number, hoveredPreset.subIndex) }}><ListOrdered size={16} /></button>}
           {!structureLocked && <button type="button" className="danger" disabled={cannotDeleteHoveredSubquestion} title={cannotDeleteHoveredSubquestion ? '综合题至少保留两道小题' : hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} aria-label={hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} onClick={() => onQuestionAction(hoveredPreset.number, hoveredPreset.subIndex === undefined ? 'delete' : 'delete-subquestion', undefined, hoveredPreset.subIndex)}><Trash2 size={15} /></button>}
@@ -1883,7 +1883,7 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
           </>}
         </div>
       )}
-      {settingsPanel === 'answer' && hasAnswerSettings ? <div className={`block-settings-popover answer-settings-popover${settingsQuestion === null ? ' block-module-popover' : ''}${settingsQuestion !== null && isSubjectiveAnswerBlock ? ' question-answer-popover' : ''}`} style={settingsQuestion !== null && isSubjectiveAnswerBlock ? answerPopoverPosition : undefined} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+      {settingsPanel === 'answer' && hasAnswerSettings ? <div className={`block-settings-popover answer-settings-popover${settingsQuestion === null ? ' block-module-popover' : ''}${settingsQuestion !== null && isSubjectiveAnswerBlock ? ' question-answer-popover' : ''}`} style={settingsQuestion !== null && isSubjectiveAnswerBlock ? questionAnswerPosition : undefined} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
         {settingsQuestion !== null && isSubjectiveAnswerBlock ? <div className="question-answer-popover-heading"><strong>作答设置</strong><button type="button" className="question-answer-popover-close" aria-label="关闭作答设置" onClick={() => setSettingsPanel(null)}>×</button></div> : <div className="block-settings-title"><strong>{settingsQuestion === null ? '批量作答设置' : `第${settingsQuestion}题作答设置`}</strong><button type="button" onClick={() => setSettingsPanel(null)}>完成</button></div>}
         {settingsQuestion !== null && isFillAnswerBlock ? <>
           {(block.answerSlotNumbers?.[questionNumbers(block.range).indexOf(settingsQuestion)] ?? Array.from({ length: block.answerSlotCounts?.[questionNumbers(block.range).indexOf(settingsQuestion)] ?? 1 }, (_, index) => index + 1)).map((slot, index) => {
@@ -1897,18 +1897,12 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
             </div>
           })}
         </> : settingsQuestion !== null && isSubjectiveAnswerBlock ? <>
-          <div className="block-settings-row question-answer-style-row">
+          <div className="question-answer-controls">
             <span>作答样式</span>
             <select className="answer-style-select" aria-label={`第${settingsQuestion}题作答样式`} value={block.questionResponseStyles?.[String(settingsQuestion)] ?? (effectiveSubjectiveStyle === 'blank' ? 'blank' : effectiveSubjectiveStyle === 'grid' ? 'grid' : 'lines')} onChange={(event) => onUpdateBlock?.({ questionResponseStyles: { ...block.questionResponseStyles, [String(settingsQuestion)]: event.currentTarget.value as 'blank' | 'lines' | 'grid' } })}><option value="blank">空白</option><option value="lines">作答线</option><option value="grid">作文格</option></select>
+            {(block.questionResponseStyles?.[String(settingsQuestion)] ?? effectiveSubjectiveStyle) === 'lines' && <MetisInputNumber size="small" min={1} max={40} value={block.questionLineCounts?.[String(settingsQuestion)] ?? block.lineCount ?? 4} addonAfter="行" aria-label={`第${settingsQuestion}题作答线行数`} onChange={(value) => onUpdateBlock?.({ questionLineCounts: { ...block.questionLineCounts, [String(settingsQuestion)]: Math.max(1, Math.round(selectNumber(value, block.lineCount ?? 4))) } })} />}
+            {(block.questionResponseStyles?.[String(settingsQuestion)] ?? effectiveSubjectiveStyle) === 'grid' && <select className="word-count-native-select" value={block.wordCount ?? 400} aria-label={`第${settingsQuestion}题作文字数`} onChange={(event) => onUpdateBlock?.({ wordCount: selectNumber(event.currentTarget.value, block.wordCount ?? 400) })}>{[200, 400, 600, 800, 1000, 1200].map((value) => <option key={value} value={value}>{value} 字</option>)}</select>}
           </div>
-          {(block.questionResponseStyles?.[String(settingsQuestion)] ?? effectiveSubjectiveStyle) === 'lines' && <div className="block-settings-row">
-            <span>作答线</span>
-            <MetisInputNumber size="small" min={1} max={40} value={block.questionLineCounts?.[String(settingsQuestion)] ?? block.lineCount ?? 4} addonAfter="行" aria-label={`第${settingsQuestion}题作答线行数`} onChange={(value) => onUpdateBlock?.({ questionLineCounts: { ...block.questionLineCounts, [String(settingsQuestion)]: Math.max(1, Math.round(selectNumber(value, block.lineCount ?? 4))) } })} />
-          </div>}
-          {(block.questionResponseStyles?.[String(settingsQuestion)] ?? effectiveSubjectiveStyle) === 'grid' && <div className="block-settings-row">
-            <span>字数</span>
-            <select className="word-count-native-select" value={block.wordCount ?? 400} aria-label={`第${settingsQuestion}题作文字数`} onChange={(event) => onUpdateBlock?.({ wordCount: selectNumber(event.currentTarget.value, block.wordCount ?? 400) })}>{[200, 400, 600, 800, 1000, 1200].map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          </div>}
         </> : block.kind === 'essay' ? <>
           <div className="block-settings-row">
             <span>全部空</span>
