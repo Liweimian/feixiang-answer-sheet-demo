@@ -275,10 +275,10 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
             onMoveCommit={onMoveBlock ? (x, y, targetPage) => onMoveBlock(block.id, x, y, targetPage) : undefined}
             onResizeCommit={onResizeBlock ? (height, width) => onResizeBlock(block.id, height, width) : undefined}
             onToggleContent={onToggleBlockContent ? (element) => onToggleBlockContent(block.id, element) : undefined}
-            questionSelection={questionSelection?.id === block.id ? questionSelection : undefined}
+            questionSelection={questionSelection?.id === block.id || block.mixedGroup && block.mergedParts?.some((part) => part.id === questionSelection?.id) ? questionSelection : undefined}
             selectedQuestionNumbers={questionSelection?.id === block.id ? selectedQuestionNumbers : undefined}
             batchSelectionMode={batchSelectionMode && selectedBlockIds.includes(block.id)}
-            onQuestionAction={onQuestionAction && canEditQuestionGroup(block) ? (number, action, value, editedSubIndex) => onQuestionAction(block.id, number, action, value, editedSubIndex) : undefined}
+            onQuestionAction={onQuestionAction && (canEditQuestionGroup(block) || block.mixedGroup) ? (number, action, value, editedSubIndex) => onQuestionAction(block.id, number, action, value, editedSubIndex) : undefined}
             onUpdateBlock={onUpdateBlock ? (patch) => onUpdateBlock(block.id, patch) : undefined}
             onInsertAfter={onInsertAfter ? (kind, responseStyle, position) => onInsertAfter(block.id, kind, responseStyle, position) : undefined}
             onSplitMerged={block.mergedParts?.length && onSplitMerged ? () => onSplitMerged(block.id) : undefined}

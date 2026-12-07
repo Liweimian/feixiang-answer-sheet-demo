@@ -454,13 +454,17 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
 
   const applyStructure = (current: AnswerBlock, draft: QuestionGroupDraft, previous: QuestionGroupDraft, deletedNumber?: number, removedSubIndex?: number, editedNumber?: number, solutionBatch = false, bulkRemovedParts?: ReadonlyMap<number, readonly number[]>, sourceBlocks = blocks) => {
     if (draft === previous) return false
+    const mixedParent = sourceBlocks.find((block) => block.mixedGroup && block.mergedParts?.some((part) => part.id === current.id))
     if (fromPaper && JSON.stringify(draft.items.map((item) => [item.number, item.subquestionCount]).sort((a, b) => a[0] - b[0])) !== JSON.stringify(previous.items.map((item) => [item.number, item.subquestionCount]).sort((a, b) => a[0] - b[0]))) {
       MetisMessage.info('试卷已确定题目及小题数量，不能新增或删除')
       return false
     }
     const numbers = new Set(draft.items.map((item) => item.number))
     const previousNumbers = new Set(previous.items.map((item) => item.number))
-    const occupied = new Set(sourceBlocks.filter((block) => block.id !== current.id).flatMap((block) => questionNumbers(block.range)))
+    const occupied = new Set([
+      ...sourceBlocks.filter((block) => block.id !== current.id && block.id !== mixedParent?.id).flatMap((block) => questionNumbers(block.range)),
+      ...(mixedParent?.mergedParts ?? []).filter((part) => part.id !== current.id).flatMap((part) => questionNumbers(part.range)),
+    ])
     if ([...numbers].some((number) => !previousNumbers.has(number) && occupied.has(number))) {
       MetisMessage.info('新增题号与其他题组重复，请先调整题号')
       return false
@@ -510,22 +514,32 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const priorRows = previous.items.reduce((count, item) => count + Math.max(1, item.subquestionCount), 0)
       if (printedRows > priorRows) next.height = Math.max(next.height, 35 + printedRows * 52)
     }
-    let nextBlocks = draft.items.length ? sourceBlocks.map((block) => block.id === current.id ? next : block) : sourceBlocks.filter((block) => block.id !== current.id)
+    let nextBlocks = mixedParent ? sourceBlocks.map((block) => {
+      if (block.id !== mixedParent.id) return block
+      const parts = (block.mergedParts ?? []).flatMap((part) => part.id !== current.id ? [part] : draft.items.length ? [next] : [])
+      return {
+        ...block,
+        mergedParts: parts,
+        range: formatQuestionRange(parts.flatMap((part) => questionNumbers(part.range))),
+        score: Math.round(parts.reduce((sum, part) => sum + (part.score ?? 0), 0) * 100) / 100,
+        height: Math.max(100, block.height + (draft.items.length ? next.height : 0) - current.height),
+      }
+    }) : draft.items.length ? sourceBlocks.map((block) => block.id === current.id ? next : block) : sourceBlocks.filter((block) => block.id !== current.id)
     if (next.height > current.height) {
       const firstPaper = window.document.querySelector<HTMLElement>('.paper-stack .answer-paper')
       const body = firstPaper?.querySelector<HTMLElement>('.paper-blocks')
       const paperHeight = firstPaper ? parseFloat(getComputedStyle(firstPaper).minHeight) : 996
       const capacity = (page: number) => page === 1 ? paperHeight - (body?.offsetTop ?? 240) - 40 : paperHeight - 70
-      if (next.height > capacity(2)) {
+      if (!mixedParent && next.height > capacity(2)) {
         MetisMessage.info('当前题组超过一页可用空间，请分成多个题组')
         return false
       }
-      nextBlocks = reflowEditedAnswerBlocks(nextBlocks, current.page, settings.frontColumns, capacity)
+      nextBlocks = reflowEditedAnswerBlocks(nextBlocks, mixedParent?.page ?? current.page, settings.frontColumns, capacity)
     }
     const nextDocument = { ...document, blocks: nextBlocks, pageCount: Math.max(document.pageCount, ...nextBlocks.map((block) => block.page)), paper: { ...paper, score: totalQuestionScore(nextBlocks) } }
     commitDocument(nextDocument)
     if (solutionBatch && !draft.items.length) setQuestionGroupBatchResult({ id: current.id, after: nextDocument, removedCount: previous.items.length })
-    if (!draft.items.length) setSelectedBlockId('')
+    if (!draft.items.length) setSelectedBlockId(mixedParent?.id ?? '')
     if (deletedNumber !== undefined) {
       setDeletedQuestion({ id: current.id, number: deletedNumber, after: nextDocument })
       setStructure(undefined)
@@ -550,6 +564,17 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const removed = draft.items.slice(count).map((item) => item.number)
       return applyStructure(block, deleteGroupQuestionSelection(draft, removed.map((number) => ({ number }))), draft, undefined, undefined, undefined, true)
     }
+    const parent = blocks.find((entry) => entry.mixedGroup && entry.mergedParts?.some((part) => part.id === block.id))
+    if (parent && count > draft.items.length) {
+      const end = Math.max(...draft.items.map((item) => item.number))
+      const amount = count - draft.items.length
+      const shifted = shiftQuestionNumbers(blocks, end, amount)
+      const shiftedPart = shifted.find((entry) => entry.id === parent.id)?.mergedParts?.find((part) => part.id === block.id)
+      if (!shiftedPart) return false
+      let next = editableQuestionGroup(shiftedPart)
+      for (let index = 1; index <= amount; index += 1) next = appendGroupQuestion(next, end + index)
+      return applyStructure(shiftedPart, next, draft, undefined, undefined, undefined, true, undefined, shifted)
+    }
     const occupied = new Set(blocks.flatMap((entry) => questionNumbers(entry.range)))
     let number = Math.max(...draft.items.map((item) => item.number)) + 1
     let next = draft
@@ -566,7 +591,25 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   }
 
   const handleQuestionAction = (id: string, number: number | undefined, action: string, value?: number, editedSubIndex?: number) => {
-    const current = blocks.find((block) => block.id === id)
+    if (action.startsWith('mixed-part-action:')) {
+      const [, partId, partAction] = action.split(':')
+      handleQuestionAction(partId, number, partAction, value, editedSubIndex)
+      return
+    }
+    if (action.startsWith('mixed-part-select:')) {
+      const partId = action.slice('mixed-part-select:'.length)
+      const parent = blocks.find((block) => block.id === id && block.mixedGroup)
+      const part = parent?.mergedParts?.find((entry) => entry.id === partId)
+      if (!part) return
+      setSelectedBlockId(parent!.id)
+      setActivePage(parent!.page)
+      setStructure({ id: part.id, number: questionNumbers(part.range)[0] })
+      setCanvasQuestionSelection([])
+      setCanvasBatchMode(false)
+      return
+    }
+    const current = blocks.find((block) => block.id === id) ?? blocks.flatMap((block) => block.mixedGroup ? block.mergedParts ?? [] : []).find((part) => part.id === id)
+    const parent = blocks.find((block) => block.mixedGroup && block.mergedParts?.some((part) => part.id === id))
     if (!current || !canEditQuestionGroup(current)) return
     if (fromPaper && ['insert-after', 'delete', 'delete-subquestion', 'add-subquestion'].includes(action)) return
     if (action === 'clear') {
@@ -590,14 +633,14 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
         ? selected.includes(number) ? selected.filter((item) => item !== number) : [...selected, number]
         : range)
       if (action === 'range-select') setCanvasBatchMode(true)
-      setSelectedBlockId(id)
+      setSelectedBlockId(parent?.id ?? id)
       setStructure({ id, number })
       return
     }
     if (action === 'select' || action === 'edit') {
       setCanvasQuestionSelection(number === undefined ? [] : [number])
-      setSelectedBlockId(id)
-      setActivePage(current.page)
+      setSelectedBlockId(parent?.id ?? id)
+      setActivePage(parent?.page ?? current.page)
       setStructure({ id, number, subIndex: action === 'select' ? value : undefined })
       return
     }
@@ -682,7 +725,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const source = draft.items.find((item) => item.number === number)
       if (!source) return
       const shiftedBlocks = shiftQuestionNumbers(blocks, number)
-      const shiftedCurrent = shiftedBlocks.find((block) => block.id === id)
+      const shiftedCurrent = shiftedBlocks.find((block) => block.id === id) ?? shiftedBlocks.flatMap((block) => block.mixedGroup ? block.mergedParts ?? [] : []).find((part) => part.id === id)
       if (!shiftedCurrent) return
       const shiftedDraft = editableQuestionGroup(shiftedCurrent)
       const sourceIndex = shiftedDraft.items.findIndex((item) => item.number === number)
@@ -719,7 +762,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       : draft
     const applied = applyStructure(current, next, draft, action === 'delete' ? number : undefined, removedSubIndex, number)
     if (applied && action === 'add-subquestion') {
-      setSelectedBlockId(id)
+      setSelectedBlockId(parent?.id ?? id)
       setStructure({ id, number, expandDetails: true })
     }
   }
@@ -739,7 +782,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     MetisMessage.success('答案已保存')
   }
 
-  const structureBlock = structure?.id === selectedBlockId ? blocks.find((block) => block.id === structure.id && !block.locked) : undefined
+  const structureBlock = structure?.id === selectedBlockId ? blocks.find((block) => block.id === structure.id && !block.locked) : blocks.find((block) => block.id === selectedBlockId && block.mixedGroup)?.mergedParts?.find((part) => part.id === structure?.id && !part.locked)
   const structureDraft = structureBlock ? editableQuestionGroup(structureBlock) : undefined
   const structureItem = structureDraft?.items.find((item) => item.number === structure?.number)
 
@@ -1244,7 +1287,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
                 onAddGroupQuestion: () => resizeQuestionGroup(structureBlock, structureDraft, structureDraft.questionCount + 1),
                 onResizeGroup: (count) => resizeQuestionGroup(structureBlock, structureDraft, count),
                 onLocateQuestion: (number) => {
-                  const labels = window.document.querySelectorAll<HTMLElement>(`.paper-stack [data-block-id="${CSS.escape(structureBlock.id)}"] [data-question-number="${number}"]`)
+                  const labels = window.document.querySelectorAll<HTMLElement>(`.paper-stack [data-block-id="${CSS.escape(structureBlock.id)}"] [data-question-number="${number}"], .paper-stack [data-part-id="${CSS.escape(structureBlock.id)}"] [data-question-number="${number}"]`)
                   const label = [...labels].find((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible')
                   label?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
                   label?.animate([{ backgroundColor: '#d8cffb' }, { backgroundColor: 'transparent' }], { duration: 1500 })

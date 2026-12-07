@@ -1533,9 +1533,11 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
   return (
     <QuestionScoreEditContext.Provider value={onQuestionAction && !locked ? (scoreKey, score) => {
       const [number, slot] = scoreKey.split('.').map(Number)
-      const group = editableQuestionGroup(block)
+      const part = block.mixedGroup ? block.mergedParts?.find((entry) => questionNumbers(entry.range).includes(number)) : undefined
+      const group = editableQuestionGroup(part ?? block)
       const item = group.items.find((entry) => entry.number === number)
-      onQuestionAction(number, group.type === 'fill' && slot && !item?.subquestionCount ? 'slot-score' : 'score', score, slot ? slot - 1 : undefined)
+      const action = group.type === 'fill' && slot && !item?.subquestionCount ? 'slot-score' : 'score'
+      onQuestionAction(number, part ? `mixed-part-action:${part.id}:${action}` : action, score, slot ? slot - 1 : undefined)
     } : null}>
     <div
       ref={blockRef}
@@ -2100,7 +2102,8 @@ export function AnswerBlockView({ block, layout, seamlessTop = false, seamlessLe
       {mergedQuestionParts && <div className="merged-subjective-parts">
         {mergedQuestionParts.map((part) => {
           const partStyle = part.answerAreaOverride ? (part.responseStyle ?? 'lines') : inheritedSubjectiveStyle
-          return <section key={part.id} className="merged-subjective-part">
+          return <section key={part.id} className={`merged-subjective-part${block.mixedGroup && !locked ? ' mixed-part-edit-target' : ''}${block.mixedGroup && questionSelection && questionNumbers(part.range).includes(questionSelection.number) ? ' mixed-part-selected' : ''}`} data-part-id={part.id} onPointerDown={block.mixedGroup ? (event) => event.stopPropagation() : undefined} onClick={block.mixedGroup && !locked ? (event) => { event.stopPropagation(); onQuestionAction?.(questionNumbers(part.range)[0], `mixed-part-select:${part.id}`) } : undefined}>
+            {block.mixedGroup && !locked && <span className="mixed-part-edit-hint" aria-hidden="true">{part.title} · 点击编辑</span>}
             {part.kind === 'objective' && <ObjectiveGrid block={part} sortMode={objectiveSortMode} merged={objectiveMerge} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} />}
             {part.kind === 'mixed' && <div className="mixed-area"><ObjectiveGrid block={part} compact sortMode={objectiveSortMode} merged={objectiveMerge} /><ShortAnswerContent block={{ ...part, responseStyle: partStyle }} fillModule={partStyle === 'lines'} lineHeight={subjectiveLineHeight} /></div>}
             {part.kind === 'short-answer' && <ShortAnswerContent block={{ ...part, responseStyle: partStyle }} fillModule={partStyle === 'lines'} lineHeight={subjectiveLineHeight} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} />}
