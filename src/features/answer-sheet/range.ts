@@ -39,6 +39,11 @@ export function questionNumbers(range?: string): number[] {
   return parseQuestionRange(range).numbers
 }
 
+export function moduleTitleWithoutQuestionRange(title: string, range?: string): string {
+  if (!questionNumbers(range).length) return title
+  return title.replace(/\s+\d{1,3}(?:\s*[-–—]\s*\d{1,3})?\s*$/, '').trimEnd()
+}
+
 export function formatQuestionRange(numbers: number[]): string {
   const sorted = [...new Set(numbers)].sort((a, b) => a - b)
   if (!sorted.length) return ''

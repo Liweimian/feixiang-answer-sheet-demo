@@ -24,6 +24,8 @@ interface EditorWorkbenchProps {
   activePage: number
   selectedBlockId: string
   questionSelection?: CanvasQuestionSelection
+  selectedQuestionNumbers?: number[]
+  batchSelectionMode?: boolean
   questionStructure?: QuestionStructurePanelProps
   printDocument?: AnswerSheetDocument
   onPageChange: (page: number) => void
@@ -162,6 +164,8 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
           onResizeBlock={props.onResizeBlock}
           onToggleBlockContent={props.onToggleBlockContent}
           questionSelection={props.questionSelection}
+          selectedQuestionNumbers={props.selectedQuestionNumbers}
+          batchSelectionMode={props.batchSelectionMode}
           onQuestionAction={props.onQuestionAction}
           onUpdateBlock={props.onUpdateCanvasBlock}
           onInsertAfter={props.onInsertAfter}

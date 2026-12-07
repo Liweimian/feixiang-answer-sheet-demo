@@ -1,6 +1,6 @@
 import { useStructureLock } from '../features/answer-sheet/structureLock'
 import { InlineQuestionNumber } from './InlineQuestionNumber'
-import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MetisButton, MetisCheckbox } from '@yuanfudao/metis-web-component'
 import { ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { MAX_CHOICE_OPTIONS, MIN_CHOICE_OPTIONS, type QuestionBatchPatch, type GroupQuestionSelection, type QuestionItemPatch } from '../features/answer-sheet/directQuestionEdit'
@@ -10,6 +10,7 @@ export interface QuestionStructurePanelProps {
   draft: QuestionGroupDraft
   focusedQuestion?: GroupQuestionSelection
   onSetSelectedScores?: (selection: GroupQuestionSelection[], score: number) => void
+  onSetSelectedOptionCounts?: (selection: GroupQuestionSelection[], optionCount: number) => void
   onApplyBatch: (patch: QuestionBatchPatch) => void
   onUpdateGroupQuestion: (target: GroupQuestionSelection, patch: QuestionItemPatch) => void
   onAddGroupSubparts: (numbers: number[], count: number) => boolean
@@ -20,6 +21,7 @@ export interface QuestionStructurePanelProps {
   hideHeading?: boolean
   workspaceSelection?: GroupQuestionSelection[]
   onWorkspaceSelectionChange?: (selection: GroupQuestionSelection[]) => void
+  onBatchModeChange?: (active: boolean) => void
   maxQuestionCount?: number
   subject: string
   onUpdateSubquestionType: (selection: readonly GroupQuestionSelection[], type: PartType) => void
@@ -96,12 +98,12 @@ function QuestionBatchSettings({ draft, onApplyBatch }: Pick<QuestionStructurePa
     </div>
     <div className="question-batch-inline-rows">
       {([
-        { field: 'score', label: '每题分值', unit: '分', min: 0, max: 300, step: 0.01 } as const,
+        { field: 'score', label: '每题分值', unit: '分', min: 0, max: 300, step: 0.5 } as const,
         ...(isChoice(draft.type) ? [{ field: 'optionCount', label: '每题选项数', unit: '个选项', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 } as const] : []),
-        ...(draft.type === 'multiple' ? [{ field: 'partialScore', label: '少选得分', unit: '分', min: 0, max: 300, step: 0.01 } as const] : []),
+        ...(draft.type === 'multiple' ? [{ field: 'partialScore', label: '少选得分', unit: '分', min: 0, max: 300, step: 0.5 } as const] : []),
         ...(draft.type === 'fill' ? [
           { field: 'blankCount', label: '每题空数', unit: '个空', min: 1, max: 12, step: 1 } as const,
-          { field: 'blankScore', label: '每空分值', unit: '分', min: 0, max: 300, step: 0.01 } as const,
+          { field: 'blankScore', label: '每空分值', unit: '分', min: 0, max: 300, step: 0.5 } as const,
         ] : []),
       ] as const).map(({ field, ...input }) => <div className="question-batch-inline-row" key={field}>
         <span>{input.label}</span>
@@ -114,9 +116,10 @@ function QuestionBatchSettings({ draft, onApplyBatch }: Pick<QuestionStructurePa
   </section>
 }
 
-function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQuestion, onAddGroupSubparts, onDeleteGroupQuestionSelection, onAddGroupQuestion, onLocateQuestion, subject, onUpdateSubquestionType, onApplyBatch, hideHeading, workspaceSelection, onWorkspaceSelectionChange, onSetSelectedScores }: QuestionStructurePanelProps) {
+function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQuestion, onAddGroupSubparts, onDeleteGroupQuestionSelection, onAddGroupQuestion, onLocateQuestion, subject, onUpdateSubquestionType, onApplyBatch, hideHeading, workspaceSelection, onWorkspaceSelectionChange, onSetSelectedScores, onSetSelectedOptionCounts, onBatchModeChange }: QuestionStructurePanelProps) {
   const structureLocked = useStructureLock()
   const [scoreValue, setScoreValue] = useState('')
+  const [optionValue, setOptionValue] = useState('')
   const footerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -148,6 +151,10 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
     const item = draft.items.find((entry) => entry.number === number)
     return subIndex === undefined ? item?.score ?? 0 : item?.subquestionScores?.[subIndex] ?? 0
   }))
+  const commonSelectedOptionCount = isChoice(draft.type) ? sharedValue(targets.map(({ number, subIndex }) => {
+    const item = draft.items.find((entry) => entry.number === number)
+    return subIndex === undefined ? item?.optionCount ?? 4 : item?.subquestionOptionCounts?.[subIndex] ?? item?.optionCount ?? 4
+  })) : undefined
   const parentNumbers = [...new Set(targets.map((target) => target.number))]
   const batchItems = draft.items.filter((item) => parentNumbers.includes(item.number))
   const addLimit = Math.min(20, ...batchItems.map((item) => 20 - item.subquestionCount))
@@ -159,6 +166,22 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
   const selectedLabel = [parentCount > 0 ? `${parentCount} 道题` : '', childCount > 0 ? `${childCount} 个小题` : ''].filter(Boolean).join('和')
   const isSelected = ({ number, subIndex }: GroupQuestionSelection) => targets.some((target) => target.number === number && target.subIndex === subIndex)
   const close = () => { setPending(undefined); setRowToDelete(undefined) }
+
+  useEffect(() => {
+    if (!batchMode || !targets.length || structureLocked) return
+    const deleteSelectedQuestions = (event: KeyboardEvent) => {
+      if (!['Delete', 'Backspace'].includes(event.key) || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const active = document.activeElement as HTMLElement | null
+      if (active?.isContentEditable || active?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      event.preventDefault()
+      if (onDeleteGroupQuestionSelection(targets)) {
+        setSelected([])
+        close()
+      }
+    }
+    document.addEventListener('keydown', deleteSelectedQuestions)
+    return () => document.removeEventListener('keydown', deleteSelectedQuestions)
+  }, [batchMode, targets, structureLocked, onDeleteGroupQuestionSelection, setSelected])
 
   const toggle = (target: GroupQuestionSelection, checked: boolean) => {
     close()
@@ -172,8 +195,12 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
     close()
     setSelected([])
     setScoreValue('')
+    setOptionValue('')
     setAddQuantity('')
-    setLocalBatchMode((active) => !active)
+    if (onBatchModeChange) {
+      onBatchModeChange(!batchMode)
+      setLocalBatchMode(false)
+    } else setLocalBatchMode((active) => workspaceBatchMode ? false : !active)
   }
 
   const commitSelectedScore = (input: string) => {
@@ -182,6 +209,14 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
     if (onSetSelectedScores) onSetSelectedScores(targets, score)
     else targets.forEach((target) => onUpdateGroupQuestion(target, { score }))
     setScoreValue('')
+  }
+
+  const commitSelectedOptionCount = (input: string) => {
+    const optionCount = Number(input)
+    if (!count || !Number.isInteger(optionCount) || optionCount < MIN_CHOICE_OPTIONS || optionCount > MAX_CHOICE_OPTIONS) return
+    if (onSetSelectedOptionCounts) onSetSelectedOptionCounts(targets, optionCount)
+    else targets.forEach((target) => onUpdateGroupQuestion(target, { optionCount }))
+    setOptionValue('')
   }
 
   const commitAddQuantity = (input: string) => {
@@ -205,20 +240,22 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
 
   return <section className={`solution-batch ${batchMode ? 'is-batch-mode' : 'is-reading-mode'}`} aria-label="题目列表">
     {batchMode ? <div className={`solution-batch-select-all ${canSetBatchType ? 'has-batch-type' : ''}`}>
+      {workspaceBatchMode && <strong className="canvas-batch-count">已选 {count} 题</strong>}
       <MetisCheckbox checked={allSelected} disabled={!selectableItems.length} indeterminate={count > 0 && !allSelected} onChange={(event) => {
         close()
         setSelected(event.target.checked ? selectableItems.map((item) => ({ number: item.number })) : [])
       }}>{workspaceBatchMode ? '全选本组' : '全选'}</MetisCheckbox>
-      {!workspaceBatchMode && <div className="solution-selection-tools" aria-label="所选题目操作">
-        <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={0} max={300} step={0.01} disabled={!count} value={scoreValue} placeholder={commonSelectedScore === undefined ? 'N' : String(commonSelectedScore)} aria-label="所选题目每题分值" title="输入分值，按回车或点击空白处应用" onChange={(event) => setScoreValue(event.currentTarget.value)} onBlur={(event) => commitSelectedScore(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setScoreValue(''); event.currentTarget.blur() } }} /> 分</label>
+      <div className="solution-selection-tools" aria-label="所选题目操作">
+        <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={0} max={300} step={0.5} disabled={!count} value={scoreValue} placeholder={commonSelectedScore === undefined ? 'N' : String(commonSelectedScore)} aria-label="所选题目每题分值" title="输入分值，按回车或点击空白处应用" onChange={(event) => setScoreValue(event.currentTarget.value)} onBlur={(event) => commitSelectedScore(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setScoreValue(''); event.currentTarget.blur() } }} /> 分</label>
+        {!structureLocked && isChoice(draft.type) && <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} disabled={!count} value={optionValue} placeholder={commonSelectedOptionCount === undefined ? 'N' : String(commonSelectedOptionCount)} aria-label="所选题目每题选项数" title="输入选项数，按回车或点击空白处应用" onChange={(event) => setOptionValue(event.currentTarget.value)} onBlur={(event) => commitSelectedOptionCount(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setOptionValue(''); event.currentTarget.blur() } }} /> 个选项</label>}
         {!structureLocked && <label className={`solution-inline-score solution-inline-subparts ${count && addLimit >= 1 ? '' : 'is-disabled'}`}>每题 <input type="number" min={1} max={addLimit} step={1} disabled={!count || addLimit < 1} value={addQuantity} placeholder="N" aria-label="所选题目每题增加的小题数量" title="输入数量，按回车或点击空白处添加" onChange={(event) => setAddQuantity(event.currentTarget.value)} onBlur={(event) => commitAddQuantity(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setAddQuantity(''); event.currentTarget.blur() } }} /> 个小题</label>}
-        {canSetBatchType && <PartTypeSelect label="设置所选小题的题型" placeholder="设置题型" allowEssay={subject === '语文'} onChange={(type) => {
+        {!structureLocked && canSetBatchType && <PartTypeSelect label="设置所选小题的题型" placeholder="设置题型" allowEssay={subject === '语文'} onChange={(type) => {
           close()
           onUpdateSubquestionType(targets, type)
         }} />}
-        <button type="button" className="solution-selection-delete" disabled={count === 0} onClick={() => { setRowToDelete(undefined); setPending('delete') }}><Trash2 size={13} /> 删除</button>
-      </div>}
-      {!workspaceBatchMode && <button type="button" className="solution-batch-toggle" onClick={toggleBatchMode}>完成</button>}
+        {!structureLocked && <button type="button" className="solution-selection-delete" disabled={count === 0} onClick={() => { setRowToDelete(undefined); setPending('delete') }}><Trash2 size={13} /> 删除</button>}
+      </div>
+      <button type="button" className="solution-batch-toggle" onClick={toggleBatchMode}>完成</button>
     </div> : !hideHeading && <div className="solution-batch-entry">
       <button type="button" className="solution-batch-toggle" onClick={toggleBatchMode}><ListChecks size={14} /> 批量操作</button>
       <span className="solution-batch-edit-hint"><Pencil size={11} aria-hidden="true" /> 点击紫色数字可修改</span>
@@ -256,7 +293,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
               </span>}
               {hasPartialScore && <span className="group-question-partial">
                 <span>少选得</span>
-                <InlineQuestionNumber label={`${label}少选得分`} value={partialScore} unit="分" min={0} max={score} step={0.01}
+                <InlineQuestionNumber label={`${label}少选得分`} value={partialScore} unit="分" min={0} max={score} step={0.5}
                   onCommit={(value) => onUpdateGroupQuestion(target, { partialScore: value })} />，
               </span>}
               {!hasChildren && draft.type === 'fill' && <>
@@ -265,7 +302,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
                     onCommit={(blankCount) => onUpdateGroupQuestion(target, { blankCount })} />，
                 </span>
                 <span className="group-question-detail">
-                  <InlineQuestionNumber label={`${label}每空分值`} value={perBlank} placeholder="每空分值不统一" unit="分/空" min={0} max={300} step={0.01}
+                  <InlineQuestionNumber label={`${label}每空分值`} value={perBlank} placeholder="每空分值不统一" unit="分/空" min={0} max={300} step={0.5}
                     onCommit={(blankScore) => onUpdateGroupQuestion(target, { blankScore })} />，
                 </span>
               </>}
@@ -283,7 +320,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
               </span>}
               <span className="group-question-score">
                 {subIndex === undefined && <span>共</span>}
-                <InlineQuestionNumber label={`${label}分值`} value={score} unit="分" min={0} max={300} step={0.01}
+                <InlineQuestionNumber label={`${label}分值`} value={score} unit="分" min={0} max={300} step={0.5}
                   onCommit={(value) => onUpdateGroupQuestion(target, { score: value })} />
               </span>
             </div>

@@ -3,7 +3,7 @@ import { QuestionTypeLibrary } from '../components/QuestionTypeLibrary'
 import { StructureLockContext, questionStructureSignature } from '../features/answer-sheet/structureLock'
 import { refreshBlankAnswerHtml } from '../components/AnswerBlockView'
 import { reflowEditedAnswerBlocks } from '../features/answer-sheet/pageLayout'
-import { canEditQuestionGroup, editableQuestionGroup, appendSubquestion, appendQuestionOption, removeQuestionOption, appendQuestionBlank, applyQuestionBatch, updateQuestionItem, removeQuestionSubpart, removeQuestionItem, appendGroupQuestion, addGroupQuestionSubparts, deleteGroupQuestionSelection, setGroupSubquestionType } from '../features/answer-sheet/directQuestionEdit'
+import { canEditQuestionGroup, editableQuestionGroup, appendSubquestion, appendQuestionOption, removeQuestionOption, appendQuestionBlank, applyQuestionBatch, updateQuestionItem, removeQuestionSubpart, removeQuestionItem, appendGroupQuestion, addGroupQuestionSubparts, deleteGroupQuestionSelection, setGroupSubquestionType, distributeHalfPointScore } from '../features/answer-sheet/directQuestionEdit'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MetisMessage } from '@yuanfudao/metis-web-component'
 import { SourcePaperPreviewDialog } from '../components/SourcePaperPreviewDialog'
@@ -133,7 +133,9 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const [future, setFuture] = useState<AnswerSheetDocument[]>([])
   const [questionGroupBatchResult, setQuestionGroupBatchResult] = useState<{ id: string; after: AnswerSheetDocument; removedCount?: number }>()
   const [deletedQuestion, setDeletedQuestion] = useState<{ id: string; number: number; after: AnswerSheetDocument }>()
-  const [structure, setStructure] = useState<{ id: string; number?: number; subIndex?: number }>()
+  const [structure, setStructure] = useState<{ id: string; number?: number; subIndex?: number; expandDetails?: boolean }>()
+  const [canvasQuestionSelection, setCanvasQuestionSelection] = useState<number[]>([])
+  const [canvasBatchMode, setCanvasBatchMode] = useState(false)
   const [selectedBlockId, setSelectedBlockId] = useState('')
   const [activePage, setActivePage] = useState(1)
   const [draftVersion, setDraftVersion] = useState(1)
@@ -330,7 +332,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const buildQuestionGroup = (draft: QuestionGroupDraft, sourceBlocks: AnswerBlock[], editingId = '') => {
     const editingBlock = editingId ? sourceBlocks.find((block) => block.id === editingId) : undefined
     const kind: AnswerBlockKind = ['single', 'multiple', 'judge'].includes(draft.type) ? 'objective' : draft.type === 'essay' ? 'essay' : 'short-answer'
-    const blockHeight = kind === 'objective' ? Math.max(112, Math.ceil(draft.questionCount / 4) * 26 + 54) : draft.type === 'essay' ? 280 : draft.type === 'solution' ? 220 : draft.type === 'comprehensive' ? Math.max(200, 34 + draft.items.reduce((sum, item) => sum + Math.max(1, item.subquestionCount) * 32 + 12, 0)) : Math.max(150, 34 + draft.questionCount * 28)
+    const blockHeight = kind === 'objective' ? Math.max(112, Math.ceil(draft.questionCount / 4) * 26 + 54) : draft.type === 'essay' ? paper.subject === '英语' ? 360 : 620 : draft.type === 'solution' ? 220 : draft.type === 'comprehensive' ? Math.max(200, 34 + draft.items.reduce((sum, item) => sum + Math.max(1, item.subquestionCount) * 32 + 12, 0)) : Math.max(150, 34 + draft.questionCount * 28)
     const inheritedSubjectiveStyle = draft.type === 'solution' || draft.type === 'comprehensive' ? settings.subjectiveAnswerStyle : undefined
     const inheritedLinesPerQuestion = Math.max(1, Math.floor((blockHeight - 30 - Math.max(0, draft.questionCount - 1) * 6) / Math.max(1, draft.questionCount) / settings.subjectiveLineHeight))
     let targetPage = editingBlock?.page ?? Math.max(activePage, ...sourceBlocks.map((block) => block.page))
@@ -355,7 +357,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
           return { key: `${item.number}.${slotIndex}`, score: item.subquestionBlankScores?.[subIndex]?.[blankIndex] ?? 0, style: item.subquestionFillStyles?.[subIndex] ?? item.fillStyle }
         }))
       }
-      return Array.from({ length: item.blankCount }, (_, blankIndex) => ({ key: `${item.number}.${blankIndex + 1}`, score: item.blankScores?.[blankIndex] ?? Number((item.score / item.blankCount).toFixed(2)), style: item.fillStyle }))
+      return Array.from({ length: item.blankCount }, (_, blankIndex) => ({ key: `${item.number}.${blankIndex + 1}`, score: item.blankScores?.[blankIndex] ?? distributeHalfPointScore(item.score, item.blankCount)[blankIndex], style: item.fillStyle }))
     }) : []
     const nextBlock: AnswerBlock = {
       id: editingBlock?.id ?? createEntityId('group'),
@@ -368,7 +370,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       canvasX: editingBlock?.canvasX ?? 0,
       canvasY: editingBlock?.canvasY ?? nextY,
       canvasWidth: editingBlock?.canvasWidth ?? 100,
-      lineCount: kind === 'objective' ? undefined : draft.type === 'solution' || draft.type === 'comprehensive' ? (inheritedSubjectiveStyle === 'lines' ? inheritedLinesPerQuestion : 1) : draft.type === 'essay' ? 8 : 3,
+      lineCount: kind === 'objective' ? undefined : draft.type === 'solution' || draft.type === 'comprehensive' ? (inheritedSubjectiveStyle === 'lines' ? inheritedLinesPerQuestion : 1) : draft.type === 'essay' ? paper.subject === '英语' ? 16 : 20 : 3,
       questionLineCounts: draft.type === 'solution' ? Object.fromEntries(draft.items.map((item) => [String(item.number), inheritedSubjectiveStyle === 'lines' ? inheritedLinesPerQuestion : item.lineCount])) : undefined,
       answerSlotCounts: draft.type === 'fill' ? fillSlotCounts : draft.type === 'solution' || draft.type === 'essay' || draft.type === 'comprehensive' || kind === 'objective' && draft.items.some((item) => item.subquestionCount > 0) ? draft.items.map((item) => item.subquestionCount) : undefined,
       answerSlotLabels: draft.type === 'fill' ? fillSlotLabels : undefined,
@@ -378,17 +380,17 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       objectiveMode: draft.type === 'single' || draft.type === 'multiple' || draft.type === 'judge' ? draft.type : undefined,
       itemsPerColumn: kind === 'objective' ? Math.min(10, draft.questionCount) : undefined,
       objectiveLayout: kind === 'objective' ? 'horizontal' : undefined,
-      responseStyle: draft.type === 'essay' ? 'grid' : draft.type === 'solution' || draft.type === 'comprehensive' ? inheritedSubjectiveStyle : kind === 'short-answer' ? 'lines' : undefined,
+      responseStyle: draft.type === 'essay' ? paper.subject === '英语' ? 'lines' : 'grid' : draft.type === 'solution' || draft.type === 'comprehensive' ? inheritedSubjectiveStyle : kind === 'short-answer' ? 'lines' : undefined,
       answerAreaOverride: draft.type === 'solution' || draft.type === 'comprehensive' ? false : undefined,
       preserveAnswerAreaHeight: draft.type === 'solution' || draft.type === 'comprehensive' ? true : undefined,
-      wordCount: draft.type === 'essay' ? 400 : undefined,
+      wordCount: draft.type === 'essay' ? paper.subject === '英语' ? 120 : 400 : undefined,
       showScore: true,
       showQuestionCount: true,
       showUnitScore: true,
       showScoreBox: false,
       objectiveAnswers: kind === 'objective' ? (editingBlock?.objectiveAnswers ?? Object.fromEntries(draft.items.filter((item) => item.answer).map((item) => [String(item.number), [...new Set(item.answer.split(''))]]))) : undefined,
       referenceAnswers: editingBlock?.referenceAnswers,
-      questionScores: Object.fromEntries(draft.type === 'fill' ? fillSlotEntries.map((slot) => [slot.key, slot.score]) : draft.items.flatMap((item) => item.subquestionCount > 0 ? Array.from({ length: item.subquestionCount }, (_, index) => [`${item.number}.${index + 1}`, item.subquestionScores?.[index] ?? Number((item.score / item.subquestionCount).toFixed(2))]) : [[String(item.number), item.score]])),
+      questionScores: Object.fromEntries(draft.type === 'fill' ? fillSlotEntries.map((slot) => [slot.key, slot.score]) : draft.items.flatMap((item) => item.subquestionCount > 0 ? Array.from({ length: item.subquestionCount }, (_, index) => [`${item.number}.${index + 1}`, item.subquestionScores?.[index] ?? distributeHalfPointScore(item.score, item.subquestionCount)[index]]) : [[String(item.number), item.score]])),
       partialCreditScores: draft.type === 'multiple' ? Object.fromEntries(draft.items.flatMap((item) => item.subquestionCount > 0 ? Array.from({ length: item.subquestionCount }, (_, index) => [`${item.number}.${index + 1}`, item.subquestionPartialScores?.[index] ?? item.partialScore ?? 0]) : [[String(item.number), item.partialScore ?? 0]])) : undefined,
       questionGroupType: draft.groupType,
       questionGroupDraft: structuredClone(draft),
@@ -522,9 +524,31 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     if (!current || !canEditQuestionGroup(current)) return
     if (action === 'clear') {
       setStructure({ id })
+      setCanvasQuestionSelection([])
+      setCanvasBatchMode(false)
+      return
+    }
+    if (action === 'collapse-details') {
+      setStructure((selection) => selection?.id === id ? { ...selection, expandDetails: false } : selection)
+      return
+    }
+    if (number !== undefined && (action === 'range-select' || action === 'toggle-select')) {
+      const numbers = editableQuestionGroup(current).items.map((item) => item.number)
+      const anchor = structure?.id === id && structure.number !== undefined ? structure.number : number
+      const start = numbers.indexOf(action === 'range-select' && value !== undefined ? value : anchor)
+      const end = numbers.indexOf(number)
+      if (end < 0) return
+      const range = start < 0 ? [number] : numbers.slice(Math.min(start, end), Math.max(start, end) + 1)
+      setCanvasQuestionSelection((selected) => action === 'toggle-select'
+        ? selected.includes(number) ? selected.filter((item) => item !== number) : [...selected, number]
+        : range)
+      if (action === 'range-select') setCanvasBatchMode(true)
+      setSelectedBlockId(id)
+      setStructure({ id, number })
       return
     }
     if (action === 'select' || action === 'edit') {
+      setCanvasQuestionSelection(number === undefined ? [] : [number])
       setSelectedBlockId(id)
       setActivePage(current.page)
       setStructure({ id, number, subIndex: action === 'select' ? value : undefined })
@@ -570,12 +594,63 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const item = next.items.find((entry) => entry.number === number)
       if (!item || editedSubIndex < 0 || editedSubIndex >= item.blankCount) return
       const scores = item.blankScores?.length === item.blankCount ? [...item.blankScores]
-        : Array.from({ length: item.blankCount }, () => item.score / item.blankCount)
+        : distributeHalfPointScore(item.score, item.blankCount)
       scores[editedSubIndex] = value
       item.blankScores = scores
       item.score = Math.round(scores.reduce((sum, score) => sum + score, 0) * 100) / 100
       next.totalScore = Math.round(next.items.reduce((sum, entry) => sum + entry.score, 0) * 100) / 100
       applyStructure(current, next, draft)
+      return
+    }
+    if (action.startsWith('comprehensive-blank-score:') && value !== undefined && editedSubIndex !== undefined && (draft.type === 'comprehensive' || draft.type === 'fill')) {
+      const blankIndex = Number(action.split(':')[1])
+      const next = structuredClone(draft)
+      const item = next.items.find((entry) => entry.number === number)
+      const blankCount = item?.subquestionBlankCounts?.[editedSubIndex] ?? 0
+      if (!item || draft.type === 'comprehensive' && item.subquestionTypes?.[editedSubIndex] !== 'fill' || !Number.isInteger(blankIndex) || blankIndex < 0 || blankIndex >= blankCount) return
+      const prior = item.subquestionBlankScores?.[editedSubIndex]
+      const scores = prior?.length === blankCount ? [...prior] : distributeHalfPointScore(item.subquestionScores?.[editedSubIndex] ?? 0, blankCount)
+      scores[blankIndex] = Math.round(Math.max(0, value) * 100) / 100
+      item.subquestionBlankScores = Array.from({ length: item.subquestionCount }, (_, index) => index === editedSubIndex ? scores : item.subquestionBlankScores?.[index] ?? [item.subquestionScores?.[index] ?? 0])
+      item.subquestionScores = Array.from({ length: item.subquestionCount }, (_, index) => index === editedSubIndex ? Math.round(scores.reduce((sum, score) => sum + score, 0) * 100) / 100 : item.subquestionScores?.[index] ?? 0)
+      item.score = Math.round(item.subquestionScores.reduce((sum, score) => sum + score, 0) * 100) / 100
+      next.totalScore = Math.round(next.items.reduce((sum, entry) => sum + entry.score, 0) * 100) / 100
+      applyStructure(current, next, draft)
+      return
+    }
+    if (action.startsWith('delete-blank:')) {
+      const blankIndex = Number(action.split(':')[1])
+      const item = draft.items.find((entry) => entry.number === number)
+      const comprehensive = draft.type === 'comprehensive' && editedSubIndex !== undefined && item?.subquestionTypes?.[editedSubIndex] === 'fill'
+      const count = comprehensive ? item?.subquestionBlankCounts?.[editedSubIndex!] ?? 0 : draft.type === 'fill' ? item?.blankCount ?? 0 : 0
+      if (!item || !Number.isInteger(blankIndex) || blankIndex < 0 || blankIndex >= count || count <= 1) return
+      const next = structuredClone(draft)
+      const changed = next.items.find((entry) => entry.number === number)!
+      if (comprehensive) {
+        const subIndex = editedSubIndex!
+        const scores = changed.subquestionBlankScores?.[subIndex]?.length === count ? [...changed.subquestionBlankScores[subIndex]] : distributeHalfPointScore(changed.subquestionScores?.[subIndex] ?? 0, count)
+        scores.splice(blankIndex, 1)
+        changed.subquestionBlankCounts![subIndex] = count - 1
+        changed.subquestionBlankScores = Array.from({ length: changed.subquestionCount }, (_, index) => index === subIndex ? scores : changed.subquestionBlankScores?.[index] ?? [changed.subquestionScores?.[index] ?? 0])
+        changed.subquestionScores = Array.from({ length: changed.subquestionCount }, (_, index) => index === subIndex ? Math.round(scores.reduce((sum, score) => sum + score, 0) * 100) / 100 : changed.subquestionScores?.[index] ?? 0)
+        changed.score = Math.round(changed.subquestionScores.reduce((sum, score) => sum + score, 0) * 100) / 100
+      } else {
+        const scores = changed.blankScores?.length === count ? [...changed.blankScores] : distributeHalfPointScore(changed.score, count)
+        scores.splice(blankIndex, 1)
+        changed.blankCount = count - 1
+        changed.blankScores = scores
+        changed.score = Math.round(scores.reduce((sum, score) => sum + score, 0) * 100) / 100
+      }
+      next.totalScore = Math.round(next.items.reduce((sum, entry) => sum + entry.score, 0) * 100) / 100
+      const prefix = comprehensive ? `${number}.${editedSubIndex! + 1}.` : `${number}.`
+      const shiftKeys = <T,>(source?: Record<string, T>) => source && Object.fromEntries(Object.entries(source).flatMap(([key, entry]) => {
+        if (!key.startsWith(prefix)) return [[key, entry]]
+        const index = Number(key.slice(prefix.length)) - 1
+        if (!Number.isInteger(index) || index < blankIndex) return [[key, entry]]
+        if (index === blankIndex) return []
+        return [[`${prefix}${index}`, entry]]
+      }))
+      applyStructure({ ...current, answerBlankLabels: shiftKeys(current.answerBlankLabels), answerSlotSettings: comprehensive ? current.answerSlotSettings : shiftKeys(current.answerSlotSettings) }, next, draft)
       return
     }
     if (action === 'insert-after') {
@@ -591,12 +666,15 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const shiftedDraft = editableQuestionGroup(shiftedCurrent)
       const sourceIndex = shiftedDraft.items.findIndex((item) => item.number === number)
       const defaultScore = draft.items.find((item) => item.subquestionCount === 0)?.score
-        ?? Math.max(1, Math.round(source.score / Math.max(1, source.subquestionCount) * 100) / 100)
+        ?? Math.max(1, Math.round(source.score / Math.max(1, source.subquestionCount) * 2) / 2)
       const inserted = {
         ...structuredClone(source), number: number + 1, answer: '', score: defaultScore,
-        subquestionCount: 0, subquestionScores: undefined, subquestionOptionCounts: undefined,
+        subquestionCount: draft.type === 'comprehensive' ? 2 : 0,
+        subquestionScores: draft.type === 'comprehensive' ? distributeHalfPointScore(defaultScore, 2) : undefined,
+        subquestionOptionCounts: undefined,
         subquestionPartialScores: undefined, subquestionBlankCounts: undefined,
-        subquestionBlankScores: undefined, subquestionFillStyles: undefined, subquestionTypes: undefined,
+        subquestionBlankScores: undefined, subquestionFillStyles: undefined,
+        subquestionTypes: draft.type === 'comprehensive' ? ['fill', 'solution'] as Array<'fill' | 'solution'> : undefined,
       }
       shiftedDraft.items.splice(sourceIndex + 1, 0, inserted)
       shiftedDraft.questionCount = shiftedDraft.items.length
@@ -605,18 +683,24 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       return
     }
     const subIndex = editedSubIndex ?? (structure?.id === id && structure.number === number ? structure.subIndex : undefined)
+    const removedSubIndex = action === 'delete-subquestion' ? editedSubIndex ?? value : undefined
     const next = action === 'add-option' ? appendQuestionOption(draft, number, value)
       : action === 'remove-option' ? removeQuestionOption(draft, number, value)
       : action === 'add-blank' ? appendQuestionBlank(draft, number, value)
       : action === 'add-subquestion' ? appendSubquestion(draft, number)
-      : action === 'delete-subquestion' && value !== undefined ? removeQuestionSubpart(draft, number, value)
+      : action === 'delete-subquestion' && removedSubIndex !== undefined ? removeQuestionSubpart(draft, number, removedSubIndex)
       : action === 'delete' ? removeQuestionItem(draft, number)
       : action === 'score' && value !== undefined ? updateQuestionItem(draft, number, { score: value }, subIndex)
+      : action === 'blank-score' && value !== undefined ? updateQuestionItem(draft, number, { blankScore: value }, subIndex)
       : action === 'option-count' && value !== undefined ? updateQuestionItem(draft, number, { optionCount: value }, subIndex)
       : action === 'partial-score' && value !== undefined ? updateQuestionItem(draft, number, { partialScore: value }, subIndex)
       : action === 'blank-count' && value !== undefined ? updateQuestionItem(draft, number, { blankCount: value }, subIndex)
       : draft
-    applyStructure(current, next, draft, action === 'delete' ? number : undefined, action === 'delete-subquestion' ? value : undefined, number)
+    const applied = applyStructure(current, next, draft, action === 'delete' ? number : undefined, removedSubIndex, number)
+    if (applied && action === 'add-subquestion') {
+      setSelectedBlockId(id)
+      setStructure({ id, number, expandDetails: true })
+    }
   }
 
   const addBatchQuestionGroups = (drafts: QuestionGroupDraft[]) => {
@@ -658,6 +742,20 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     const fallback = nextBlocks.find((block) => block.page === activePage)
     setSelectedBlockId(fallback?.id ?? '')
   }
+
+  useEffect(() => {
+    const selected = blocks.find((block) => block.id === selectedBlockId)
+    if (!selected || !isQuestionBlockKind(selected.kind) || fromPaper || structure?.number !== undefined || canvasBatchMode || canvasQuestionSelection.length) return
+    const deleteSelectedGroup = (event: KeyboardEvent) => {
+      if (!['Delete', 'Backspace'].includes(event.key) || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const active = window.document.activeElement as HTMLElement | null
+      if (active?.isContentEditable || active?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]') || window.document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      event.preventDefault()
+      deleteSelected()
+    }
+    window.document.addEventListener('keydown', deleteSelectedGroup)
+    return () => window.document.removeEventListener('keydown', deleteSelectedGroup)
+  }, [selectedBlockId, blocks, fromPaper, structure?.number, canvasBatchMode, canvasQuestionSelection.length])
 
   const updateBlock = (blockId: string, patch: Partial<AnswerBlock>) => {
     const normalizedPatch: Partial<AnswerBlock> = { ...patch }
@@ -713,6 +811,8 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
 
   const selectBlock = (blockId: string, inspectGroup = true) => {
     const block = blocks.find((item) => item.id === blockId)
+    setCanvasQuestionSelection([])
+    setCanvasBatchMode(false)
     setStructure(inspectGroup && block && canEditQuestionGroup(block) ? { id: blockId } : undefined)
     setSelectedBlockId(blockId)
     if (block) setActivePage(block.page)
@@ -735,7 +835,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const mergeCanvasBlocks = (ids: string[], layout?: { x: number; y: number; width: number; height: number }) => {
     const next = mergeSelectedBlocks(blocks, ids, layout)
     if (next === blocks) {
-      MetisMessage.info('只能合并同页、题号有效且未锁定的题块')
+      MetisMessage.info('请检查所选题组是否同页、未锁定，且已填写的题号格式正确')
       return
     }
     commitBlocks(next)
@@ -1061,6 +1161,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onUndo={undo}
               onRedo={redo}
               onSave={() => void saveNow()}
+              onPreview={() => printSnapshot(document)}
               onPreflight={() => setPreflightOpen(true)}
               downloading={downloading}
               onDownload={() => void downloadPdf()}
@@ -1072,7 +1173,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onAnswers={() => setObjectiveAnswerOpen(true)}
         />
         <div className={`ai-editor-layout editor-layout-without-assistant ${!fromPaper ? 'has-question-library' : ''}`}>
-        {!fromPaper && <QuestionTypeLibrary onAdd={(type) => addQuestionGroup(createLibraryDraft(type, suggestedQuestionStart))} />}
+        {!fromPaper && <QuestionTypeLibrary subject={paper.subject} onAdd={(type) => addQuestionGroup(createLibraryDraft(type, suggestedQuestionStart))} />}
         <EditorWorkbench
               document={document}
               rulePacks={rulePacks}
@@ -1086,12 +1187,19 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onMove={moveBlock}
               onDelete={deleteSelected}
               onAdd={addBlock}
-              questionSelection={structureBlock && structureItem ? { id: structureBlock.id, number: structureItem.number, subIndex: structure?.subIndex } : undefined}
+              questionSelection={structureBlock && structureItem ? { id: structureBlock.id, number: structureItem.number, subIndex: structure?.subIndex, expandDetails: structure?.expandDetails } : undefined}
+              selectedQuestionNumbers={structureBlock && (canvasBatchMode || canvasQuestionSelection.length > 1) ? canvasQuestionSelection : []}
+              batchSelectionMode={canvasBatchMode}
               questionStructure={structureBlock && structureDraft ? {
                 draft: structureDraft,
+                workspaceSelection: canvasBatchMode || canvasQuestionSelection.length > 1 ? canvasQuestionSelection.map((number) => ({ number })) : undefined,
+                onWorkspaceSelectionChange: canvasBatchMode || canvasQuestionSelection.length > 1 ? (selection) => setCanvasQuestionSelection(selection.map((item) => item.number)) : undefined,
+                onBatchModeChange: setCanvasBatchMode,
                 focusedQuestion: structure?.number === undefined ? undefined : { number: structure.number, subIndex: structure.subIndex },
                 onSetSelectedScores: (selection, score) => applyStructure(structureBlock,
                   selection.reduce((draft, { number, subIndex }) => updateQuestionItem(draft, number, { score }, subIndex), structureDraft), structureDraft),
+                onSetSelectedOptionCounts: (selection, optionCount) => applyStructure(structureBlock,
+                  selection.reduce((draft, { number, subIndex }) => updateQuestionItem(draft, number, { optionCount }, subIndex), structureDraft), structureDraft),
 
                 onApplyBatch: (patch) => applyStructure(structureBlock, applyQuestionBatch(structureDraft, patch), structureDraft),
                 onUpdateGroupQuestion: ({ number, subIndex }, patch) => applyStructure(
@@ -1103,7 +1211,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
                 onDeleteGroupQuestionSelection: (selection) => {
                   const next = deleteGroupQuestionSelection(structureDraft, selection)
                   if (next === structureDraft && structureDraft.type === 'comprehensive') {
-                    MetisMessage.info('综合题的每道题至少保留两个小题')
+                    MetisMessage.info('综合题的每道题至少保留两道小题')
                     return false
                   }
                   const removedParts = new Map<number, number[]>()

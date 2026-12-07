@@ -52,11 +52,11 @@ const createDraft = (row: GroupRow, start: number): QuestionGroupDraft => {
 }
 
 const batchFields = {
-  score: { label: '统一分值', min: 0, max: 300, step: 0.01 },
+  score: { label: '统一分值', min: 0, max: 300, step: 0.5 },
   optionCount: { label: '统一选项数', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 },
-  partialScore: { label: '统一少选得分', min: 0, max: 300, step: 0.01 },
+  partialScore: { label: '统一少选得分', min: 0, max: 300, step: 0.5 },
   blankCount: { label: '统一空数', min: 1, max: 20, step: 1 },
-  blankScore: { label: '统一每空分值', min: 0, max: 300, step: 0.01 },
+  blankScore: { label: '统一每空分值', min: 0, max: 300, step: 0.5 },
   add: { label: '每题添加小题', min: 1, max: 20, step: 1 },
 } satisfies Record<keyof QuestionItemPatch | 'add', { label: string; min: number; max: number; step: number }>
 
@@ -328,6 +328,8 @@ export function BatchQuestionGroupDialog(props: Props) {
                     maxQuestionCount={100}
                     subject={props.subject}
                     onApplyBatch={(patch) => changeDraft(applyQuestionBatch(editingDraft, patch), row)}
+                    onSetSelectedOptionCounts={(selection, optionCount) => changeDraft(
+                      selection.reduce((draft, { number, subIndex }) => updateQuestionItem(draft, number, { optionCount }, subIndex), editingDraft), row)}
                     onUpdateGroupQuestion={({ number, subIndex }, patch) => changeDraft(updateQuestionItem(editingDraft, number, patch, subIndex), row)}
                     onAddGroupSubparts={(numbers, count) => changeDraft(addGroupQuestionSubparts(editingDraft, numbers, count), row)}
                     onDeleteGroupQuestionSelection={(selection) => {

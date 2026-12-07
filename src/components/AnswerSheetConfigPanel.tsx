@@ -325,6 +325,20 @@ export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps,
     </section>
 
     <section className="visual-setting-section">
+      <h3>标题分隔线</h3>
+      <div className="visual-inline-toggles header-divider-options" role="group" aria-label="标题分隔线">
+        {([{ visible: true, label: '显示' }, { visible: false, label: '隐藏' }] as const).map(({ visible, label }) => (
+          <button key={label} type="button" aria-label={`${label}标题分隔线`} aria-pressed={(settings.showHeaderDivider !== false) === visible} onClick={() => props.onSettingsChange({ showHeaderDivider: visible })}>
+            <span className={`header-divider-preview${visible ? '' : ' header-divider-preview-hidden'}`} aria-hidden="true">
+              <span>一、选择题</span><i className="header-divider-preview-line" /><i className="header-divider-preview-content" />
+            </span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    <section className="visual-setting-section">
       <h3>解答题作答</h3>
       <div className="visual-radio-group visual-two-choices" role="radiogroup" aria-label="解答题作答">
         {([

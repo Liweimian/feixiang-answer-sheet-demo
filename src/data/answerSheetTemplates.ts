@@ -30,6 +30,7 @@ function createSettings(overrides: Partial<AnswerSheetSettings> = {}): AnswerShe
     subjectiveMerge: false,
     subjectiveAnswerStyle: 'lines',
     subjectiveLineHeight: 16,
+    showHeaderDivider: true,
     noticeText: defaultNotice,
     showFooter: true,
     footerText: '请按 100% 原尺寸打印',
@@ -58,7 +59,7 @@ const generalPaper: ExamPaper = {
   sections: [
     { id: 'g1', title: '一、选择题', range: '1–20', questionCount: 20, score: 40, answerKind: 'objective', confidence: 100 },
     { id: 'g2', title: '二、解答题', range: '21–25', questionCount: 5, score: 30, answerKind: 'short-answer', confidence: 100 },
-    { id: 'g3', title: '三、综合题', range: '26', questionCount: 1, score: 30, answerKind: 'essay', confidence: 100 },
+    { id: 'g3', title: '三、综合题', range: '26', questionCount: 1, score: 30, answerKind: 'short-answer', confidence: 100 },
   ],
 }
 
@@ -66,7 +67,7 @@ const generalBlocks: AnswerBlock[] = [
   { id: 'general-objective', sectionId: 'g1', page: 1, title: '一、选择题', range: '1–20', score: 40, kind: 'objective', height: 174, showScore: true, hint: '4 选 1，按题号连续填涂' },
   { id: 'general-short-a', sectionId: 'g2', page: 1, title: '二、解答题 21–23', range: '21–23', score: 18, kind: 'short-answer', height: 186, lineCount: 9, showScore: true },
   { id: 'general-short-b', sectionId: 'g2', page: 2, title: '二、解答题 24–25', range: '24–25', score: 12, kind: 'short-answer', height: 190, lineCount: 8, showScore: true },
-  { id: 'general-essay', sectionId: 'g3', page: 2, title: '三、综合题 26', range: '26', score: 30, kind: 'essay', height: 292, lineCount: 12, showScore: true, hint: '请在指定区域内完成综合作答。' },
+  { id: 'general-essay', sectionId: 'g3', page: 2, title: '三、综合题 26', range: '26', score: 30, questionScores: { '26.1': 10, '26.2': 20 }, kind: 'short-answer', height: 292, lineCount: 12, showScore: true, answerVariant: 'solution', answerSlotCounts: [2], responseStyle: 'lines', questionGroupDraft: { title: '综合题', type: 'comprehensive', groupType: 'normal', startNumber: 26, questionCount: 1, totalScore: 30, optionCount: 4, items: [{ number: 26, score: 30, optionCount: 4, blankCount: 1, fillStyle: 'lines', lineCount: 12, subquestionCount: 2, subquestionTypes: ['fill', 'solution'], subquestionScores: [10, 20], subquestionBlankCounts: [3, 1], subquestionBlankScores: [[4, 3, 3], [20]], answer: '' }] } },
   { id: 'general-forbidden', page: 2, title: '禁答区', kind: 'forbidden', height: 56, showScore: false, locked: false, contentText: '请勿在此区域作答' },
 ]
 

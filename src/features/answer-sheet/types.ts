@@ -104,6 +104,7 @@ export interface AnswerBlock {
   range?: string
   score?: number
   questionScores?: Record<string, number>
+  questionPrefixes?: Record<string, string>
   partialCreditScores?: Record<string, number>
   questionGroupType?: 'normal' | 'bonus'
   questionGroupDraft?: QuestionGroupDraft
@@ -116,9 +117,11 @@ export interface AnswerBlock {
   answerSlotCounts?: number[]
   answerSlotNumbers?: number[][]
   answerSlotLabels?: string[][]
+  answerBlankLabels?: Record<string, string>
   answerSlotNumberStyles?: SubquestionNumberStyle[]
   answerSlotSettings?: Record<string, FillSlotSetting>
   questionLineCounts?: Record<string, number>
+  questionResponseStyles?: Record<string, 'blank' | 'lines' | 'grid'>
   answerVariant?: 'fill' | 'solution'
   wordCount?: number
   optionCount?: number
@@ -217,6 +220,7 @@ export interface AnswerSheetSettings {
   subjectiveMerge: boolean
   subjectiveAnswerStyle: SubjectiveAnswerStyle
   subjectiveLineHeight: number
+  showHeaderDivider?: boolean
   subjectiveManualGrading?: boolean
   manualScoreStyle?: 'handwrite' | 'slash'
   allowHalfScore?: boolean

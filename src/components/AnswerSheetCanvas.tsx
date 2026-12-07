@@ -1,10 +1,10 @@
 import { canEditQuestionGroup } from '../features/answer-sheet/directQuestionEdit'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { MetisButton, MetisInput } from '@yuanfudao/metis-web-component'
-import { Combine, Eye, EyeOff, LockKeyhole, Pencil, QrCode } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { MetisInput } from '@yuanfudao/metis-web-component'
+import { Eye, EyeOff, LockKeyhole, Pencil, QrCode } from 'lucide-react'
 import type { AnswerBlock, AnswerBlockKind, AnswerSheetDocument, AnswerSheetSettings, CardMode, ContentElement, ExamPaper, HeaderLayout, RulePack } from '../features/answer-sheet/types'
 import { isQuestionBlockKind } from '../features/answer-sheet/types'
-import { questionNumbers } from '../features/answer-sheet/range'
+import { parseQuestionRange, questionNumbers } from '../features/answer-sheet/range'
 import { layoutAnswerBlocks } from '../features/answer-sheet/pageLayout'
 import { AnswerBlockView } from './AnswerBlockView'
 import { AnswerSheetHeader } from './AnswerSheetHeader'
@@ -13,6 +13,7 @@ export interface CanvasQuestionSelection {
   id: string
   number: number
   subIndex?: number
+  expandDetails?: boolean
 }
 
 interface AnswerSheetCanvasProps {
@@ -26,6 +27,8 @@ interface AnswerSheetCanvasProps {
   activePage: number
   selectedBlockId: string
   questionSelection?: CanvasQuestionSelection
+  selectedQuestionNumbers?: number[]
+  batchSelectionMode?: boolean
   onPageChange: (page: number) => void
   onSelectBlock: (id: string, inspectGroup?: boolean) => void
   onTitleCommit: (title: string) => void
@@ -57,6 +60,8 @@ interface PaperPageProps {
   pageCount: number
   selectedBlockIds?: string[]
   questionSelection?: CanvasQuestionSelection
+  selectedQuestionNumbers?: number[]
+  batchSelectionMode?: boolean
   onSelectBlock?: (id: string) => void
   onTitleCommit?: (title: string) => void
   onBlockTitleCommit?: (id: string, title: string) => void
@@ -70,10 +75,12 @@ interface PaperPageProps {
   onUndo?: () => void
   onRedo?: () => void
   onMergeBlocks?: (ids: string[], layout?: { x: number; y: number; width: number; height: number }) => void
+  onMergeSelected?: () => void
+  canMergeSelected?: boolean
+  mergeTooltip?: string
   onSplitMerged?: (id: string) => void
   onSelectionChange?: (id: string, additive: boolean) => void
   onHeaderChange?: (header: HeaderLayout) => void
-  selectionToolbar?: ReactNode
 }
 
 function CandidateNumberArea({ settings }: { settings: AnswerSheetSettings }) {
@@ -86,7 +93,7 @@ function CandidateNumberArea({ settings }: { settings: AnswerSheetSettings }) {
   })}</>
 }
 
-function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, pageCount, selectedBlockIds = [], questionSelection, onSelectBlock, onTitleCommit, onBlockTitleCommit, onMoveBlock, onResizeBlock, onToggleBlockContent, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onDeleteInsertedBlock, onUndo, onRedo, onMergeBlocks, onSelectionChange, onHeaderChange, selectionToolbar }: PaperPageProps) {
+function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, pageCount, selectedBlockIds = [], questionSelection, selectedQuestionNumbers, batchSelectionMode, onSelectBlock, onTitleCommit, onBlockTitleCommit, onMoveBlock, onResizeBlock, onToggleBlockContent, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onDeleteInsertedBlock, onUndo, onRedo, onMergeSelected, canMergeSelected, mergeTooltip, onSelectionChange, onHeaderChange }: PaperPageProps) {
   const standard = mode === 'standard'
   const paperSize = settings.paperSize.toLowerCase()
   const pageBlocks = blocks.filter((block) => block.page === page)
@@ -97,41 +104,13 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
     const layout = blockLayouts.get(block.id)
     return (layout?.y ?? 0) + block.height
   }))
-  const selectedRects = pageBlocks
+  const mergeToolbarOwnerId = pageBlocks
     .filter((block) => selectedBlockIds.includes(block.id))
-    .map((block) => {
-      const layout = blockLayouts.get(block.id) ?? { x: 0, y: 0, width: 100 }
-      return { left: layout.x, right: layout.x + layout.width, top: layout.y, bottom: layout.y + block.height }
-    })
-  const selectionToolbarStyle = (() => {
-    if (!selectionToolbar || selectedRects.length === 0) return undefined
-    const left = Math.min(...selectedRects.map((rect) => rect.left))
-    const right = Math.max(...selectedRects.map((rect) => rect.right))
-    const top = Math.min(...selectedRects.map((rect) => rect.top))
-    if (selectedRects.length === 2) {
-      const [upper, lower] = [...selectedRects].sort((a, b) => a.top - b.top)
-      const [leftRect, rightRect] = [...selectedRects].sort((a, b) => a.left - b.left)
-      const verticallySeparated = upper.bottom <= lower.top
-      const horizontallySeparated = leftRect.right <= rightRect.left
-      if (horizontallySeparated && !verticallySeparated) {
-        return {
-          left: `${(leftRect.right + rightRect.left) / 2}%`,
-          top: (Math.min(leftRect.top, rightRect.top) + Math.max(leftRect.bottom, rightRect.bottom)) / 2,
-          transform: 'translate(-50%, -50%)',
-        } as CSSProperties
-      }
-      return {
-        left: `${(left + right) / 2}%`,
-        top: (upper.bottom + lower.top) / 2,
-        transform: 'translate(-50%, -50%)',
-      } as CSSProperties
-    }
-    return {
-      left: `${(left + right) / 2}%`,
-      top: top - 7,
-      transform: 'translate(-50%, -100%)',
-    } as CSSProperties
-  })()
+    .sort((first, second) => {
+      const firstLayout = blockLayouts.get(first.id)
+      const secondLayout = blockLayouts.get(second.id)
+      return (secondLayout?.y ?? 0) - (firstLayout?.y ?? 0) || (secondLayout?.x ?? 0) - (firstLayout?.x ?? 0)
+    })[0]?.id
   const scanEnabled = settings.reviewMode !== 'manual'
   const dailyQuizIdentity = settings.identityFields.includes('学号') && !settings.identityFields.includes('准考证号')
   const hiddenItemIds = header.hiddenItemIds ?? []
@@ -262,7 +241,6 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
         </div>
       )}
       <div className={`paper-blocks columns-${columns}`} style={{ height: contentHeight }}>
-        {selectionToolbarStyle && <div className="canvas-selection-toolbar" style={selectionToolbarStyle}>{selectionToolbar}</div>}
         {pageBlocks.map((block) => {
           const layout = blockLayouts.get(block.id) ?? { x: 0, y: 0, width: 100 }
           const seamlessTop = pageBlocks.some((other) => {
@@ -298,10 +276,16 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
             onResizeCommit={onResizeBlock ? (height, width) => onResizeBlock(block.id, height, width) : undefined}
             onToggleContent={onToggleBlockContent ? (element) => onToggleBlockContent(block.id, element) : undefined}
             questionSelection={questionSelection?.id === block.id ? questionSelection : undefined}
+            selectedQuestionNumbers={questionSelection?.id === block.id ? selectedQuestionNumbers : undefined}
+            batchSelectionMode={batchSelectionMode && selectedBlockIds.includes(block.id)}
             onQuestionAction={onQuestionAction && canEditQuestionGroup(block) ? (number, action, value, editedSubIndex) => onQuestionAction(block.id, number, action, value, editedSubIndex) : undefined}
             onUpdateBlock={onUpdateBlock ? (patch) => onUpdateBlock(block.id, patch) : undefined}
             onInsertAfter={onInsertAfter ? (kind, responseStyle, position) => onInsertAfter(block.id, kind, responseStyle, position) : undefined}
             onSplitMerged={block.mergedParts?.length && onSplitMerged ? () => onSplitMerged(block.id) : undefined}
+            onMergeSelected={onMergeSelected}
+            canMergeSelected={canMergeSelected}
+            mergeTooltip={mergeTooltip}
+            mergeToolbarOwner={mergeToolbarOwnerId === block.id}
             onDeleteBlock={onDeleteInsertedBlock ? () => onDeleteInsertedBlock(block.id) : undefined}
             onUndo={onUndo}
             onRedo={onRedo}
@@ -310,6 +294,7 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
             objectiveMerge={settings.objectiveMerge}
             subjectiveAnswerStyle={settings.subjectiveAnswerStyle}
             subjectiveLineHeight={settings.subjectiveLineHeight}
+            showHeaderDivider={settings.showHeaderDivider}
             subjectiveManualGrading={settings.subjectiveManualGrading}
             manualScoreStyle={settings.manualScoreStyle}
             allowHalfScore={settings.allowHalfScore}
@@ -341,7 +326,7 @@ export function AnswerSheetCanvas(props: AnswerSheetCanvasProps) {
     const fitPaper = () => {
       const availableWidth = viewport.clientWidth - 24
       if (availableWidth > 0 && paper.offsetWidth > 0) {
-        setFitZoom(Math.min(1.05, availableWidth / paper.offsetWidth))
+        setFitZoom(Math.max(1.22, Math.min(1.35, availableWidth / paper.offsetWidth)))
       }
     }
     const observer = new ResizeObserver(fitPaper)
@@ -425,13 +410,13 @@ export function AnswerSheetCanvas(props: AnswerSheetCanvasProps) {
   }
 
   const selectedBlocks = props.blocks.filter((block) => selectedIds.includes(block.id))
-  const selectedCategory = selectedBlocks[0]?.kind === 'objective' ? 'objective' : 'subjective'
-  const canMerge = selectedBlocks.length > 1
-    && selectedBlocks.every((block) => block.page === selectedBlocks[0].page && isQuestionBlockKind(block.kind) && !block.locked)
-    && selectedBlocks.every((block) => (block.kind === 'objective' ? 'objective' : 'subjective') === selectedCategory)
-  const toolbarPage = selectedBlocks.length > 0 && selectedBlocks.every((block) => block.page === selectedBlocks[0].page)
-    ? selectedBlocks[0].page
-    : undefined
+  const mergeTooltip = selectedBlocks.length < 2 ? '合并：需选择多个题组'
+    : selectedBlocks.some((block) => block.page !== selectedBlocks[0].page) ? '合并：需选择同一页的题组'
+    : selectedBlocks.some((block) => block.locked) ? '合并：包含锁定题组'
+    : selectedBlocks.some((block) => !isQuestionBlockKind(block.kind)) ? '合并：只能选择题目模块'
+    : selectedBlocks.some((block) => block.range?.trim() && !parseQuestionRange(block.range).valid) ? '合并：请先设置有效题号'
+    : `合并所选 ${selectedBlocks.length} 个题组`
+  const canMerge = mergeTooltip.startsWith('合并所选')
 
   const mergeSelection = () => {
     const mergedBlockId = props.blocks.find((block) => selectedIds.includes(block.id))?.id
@@ -468,18 +453,6 @@ export function AnswerSheetCanvas(props: AnswerSheetCanvasProps) {
     if (mergedBlockId) setSelectedIds([mergedBlockId])
   }
 
-  const selectionToolbar = selectedIds.length > 1 ? <>
-    <span>{`已选 ${selectedIds.length} 个`}</span>
-      <MetisButton
-        type="primary"
-        size="s"
-        icon={<Combine size={13} />}
-        disabled={!canMerge}
-        onClick={mergeSelection}
-      >
-        合并
-      </MetisButton>
-  </> : undefined
 
   return (
     <section className="answer-canvas" data-sec="5">
@@ -511,6 +484,8 @@ export function AnswerSheetCanvas(props: AnswerSheetCanvasProps) {
                 pageCount={props.pageCount}
                 selectedBlockIds={selectedIds}
                 questionSelection={props.questionSelection}
+                selectedQuestionNumbers={props.selectedQuestionNumbers}
+                batchSelectionMode={props.batchSelectionMode}
                 onSelectBlock={props.onSelectBlock}
                 onSelectionChange={selectBlock}
                 onTitleCommit={props.onTitleCommit}
@@ -526,8 +501,10 @@ export function AnswerSheetCanvas(props: AnswerSheetCanvasProps) {
                 onUndo={props.onUndo}
                 onRedo={props.onRedo}
                 onMergeBlocks={props.onMergeBlocks}
+                onMergeSelected={mergeSelection}
+                canMergeSelected={canMerge}
+                mergeTooltip={mergeTooltip}
                 onHeaderChange={props.onHeaderChange}
-                selectionToolbar={page === toolbarPage ? selectionToolbar : undefined}
               />
               <button type="button" className={`paper-page-badge ${page === props.activePage ? 'active' : ''}`} onClick={() => props.onPageChange(page)} aria-label={`定位第 ${page} 面`}>{page}/{props.pageCount}</button>
             </div>

@@ -15,6 +15,7 @@ interface EditorToolbarProps {
   onBack: () => void
   onUndo: () => void
   onRedo: () => void
+  onPreview: () => void
   onSave: () => void
   onPreflight: () => void
   downloading: boolean
@@ -62,10 +63,11 @@ export function EditorToolbar(props: EditorToolbarProps) {
         {props.onUploadedOriginal && <MetisButton type="bordered" icon={<Eye size={16} />} onClick={props.onUploadedOriginal}>查看原卷</MetisButton>}
         {props.onLinkOriginal && <MetisButton type="bordered" icon={<Link2 size={16} />} onClick={props.onLinkOriginal}>关联原卷</MetisButton>}
         {!props.fromPaper && <MetisButton type="bordered" icon={<ListChecks size={16} />} disabled={!props.hasAnswerBlocks} onClick={props.onAnswers}>设置答案</MetisButton>}
-        {!props.fromPaper && <MetisButton type="bordered" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
+        <MetisButton type="bordered" icon={<Eye size={16} />} onClick={props.onPreview}>预览</MetisButton>
+        {!props.fromPaper && <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
         {!props.fromPaper && <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>}
         {props.fromPaper && <MetisButton type={props.originalPaperOpen ? 'primary' : 'bordered'} icon={<Eye size={16} />} onClick={props.onOriginalPaper}>查看原卷</MetisButton>}
-        {props.fromPaper && <MetisButton type="bordered" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
+        {props.fromPaper && <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
         {props.fromPaper && <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>}
       </div>
     </section>

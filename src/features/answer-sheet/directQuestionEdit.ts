@@ -1,5 +1,5 @@
 import type { AnswerBlock, QuestionGroupDraft, QuestionGroupType } from './types'
-import { questionNumbers } from './range'
+import { moduleTitleWithoutQuestionRange, questionNumbers } from './range'
 
 export const MAX_CHOICE_OPTIONS = 8
 export const MIN_CHOICE_OPTIONS = 3
@@ -11,26 +11,38 @@ export function canEditQuestionGroup(block: AnswerBlock) {
 
 /** Adapt older templates to the same editor contract without losing per-question scores. */
 export function editableQuestionGroup(block: AnswerBlock): QuestionGroupDraft {
-  if (block.questionGroupDraft) return structuredClone(block.questionGroupDraft)
+  if (block.questionGroupDraft) {
+    const draft = structuredClone(block.questionGroupDraft)
+    draft.title = moduleTitleWithoutQuestionRange(draft.title, block.range)
+    if (draft.type === 'comprehensive') draft.items = draft.items.map((item) => {
+      if (item.subquestionCount >= 2) return item
+      const firstScore = item.subquestionScores?.[0] ?? distribute(item.score, 2)[0]
+      const scores = item.subquestionCount === 1 ? [firstScore, Math.max(0, Math.round((item.score - firstScore) * 2) / 2)] : distribute(item.score, 2)
+      return { ...item, score: scores.reduce((sum, value) => sum + value, 0), subquestionCount: 2, subquestionTypes: [item.subquestionTypes?.[0] ?? 'fill', 'solution'], subquestionScores: scores, subquestionBlankCounts: [item.subquestionBlankCounts?.[0] ?? 1, 1], subquestionBlankScores: [item.subquestionBlankScores?.[0] ?? [scores[0]], [scores[1]]] }
+    })
+    return draft
+  }
   const numbers = questionNumbers(block.range)
   const type: QuestionGroupType = block.kind === 'objective' ? block.objectiveMode ?? 'single' : block.kind === 'essay' ? 'essay' : block.answerVariant === 'fill' ? 'fill' : 'solution'
   const items: QuestionGroupDraft['items'] = numbers.map((number, index) => {
     const count = block.answerSlotCounts?.[index] ?? 0
-    const scores = Array.from({ length: count }, (_, sub) => block.questionScores?.[`${number}.${sub + 1}`] ?? (block.score ?? 0) / Math.max(1, numbers.length) / Math.max(1, count))
-    return { number, score: block.questionScores?.[String(number)] ?? (count ? scores.reduce((a, b) => a + b, 0) : (block.score ?? 0) / Math.max(1, numbers.length)), blankCount: type === 'fill' ? Math.max(1, count) : 1, fillStyle: 'lines', lineCount: block.questionLineCounts?.[String(number)] ?? block.lineCount ?? 3, subquestionCount: type === 'fill' ? 0 : count, subquestionScores: scores, blankScores: type === 'fill' ? scores : undefined, optionCount: Math.max(MIN_CHOICE_OPTIONS, Math.min(MAX_CHOICE_OPTIONS, block.optionCount ?? 4)), answer: block.objectiveAnswers?.[String(number)]?.join('') ?? '', partialScore: block.partialCreditScores?.[String(number)] ?? 0 }
+    const defaultQuestionScore = distributeHalfPointScore(block.score ?? 0, Math.max(1, numbers.length))[index]
+    const scores = distributeHalfPointScore(defaultQuestionScore, count).map((score, sub) => block.questionScores?.[`${number}.${sub + 1}`] ?? score)
+    return { number, score: block.questionScores?.[String(number)] ?? (count ? scores.reduce((a, b) => a + b, 0) : defaultQuestionScore), blankCount: type === 'fill' ? Math.max(1, count) : 1, fillStyle: 'lines', lineCount: block.questionLineCounts?.[String(number)] ?? block.lineCount ?? 3, subquestionCount: type === 'fill' ? 0 : count, subquestionScores: scores, blankScores: type === 'fill' ? scores : undefined, optionCount: Math.max(MIN_CHOICE_OPTIONS, Math.min(MAX_CHOICE_OPTIONS, block.optionCount ?? 4)), answer: block.objectiveAnswers?.[String(number)]?.join('') ?? '', partialScore: block.partialCreditScores?.[String(number)] ?? 0 }
   })
-  return { title: block.title, type, groupType: block.questionGroupType ?? 'normal', startNumber: numbers[0] ?? 1, questionCount: numbers.length, totalScore: block.score ?? 0, optionCount: block.optionCount ?? 4, items }
+  return { title: moduleTitleWithoutQuestionRange(block.title, block.range), type, groupType: block.questionGroupType ?? 'normal', startNumber: numbers[0] ?? 1, questionCount: numbers.length, totalScore: block.score ?? 0, optionCount: block.optionCount ?? 4, items }
 }
 
 /** First split preserves the parent score; later additions preserve existing children. */
 export function appendSubquestion(draft: QuestionGroupDraft, number: number): QuestionGroupDraft {
+  if ((draft.items.find((entry) => entry.number === number)?.subquestionCount ?? 0) >= 20) return draft
   const next = structuredClone(draft)
   const item = next.items.find((entry) => entry.number === number)
   if (!item) return next
   const oldCount = item.subquestionCount
   const count = oldCount ? oldCount + 1 : 2
-  const scores = oldCount ? [...(item.subquestionScores ?? Array.from({ length: oldCount }, () => item.score / oldCount)), 0] : [Number((item.score / 2).toFixed(2)), Number((item.score - Number((item.score / 2).toFixed(2))).toFixed(2))]
-  Object.assign(item, { subquestionCount: count, subquestionScores: scores, subquestionOptionCounts: Array.from({ length: count }, (_, i) => item.subquestionOptionCounts?.[i] ?? item.optionCount), subquestionPartialScores: Array.from({ length: count }, (_, i) => item.subquestionPartialScores?.[i] ?? item.partialScore ?? 0), subquestionBlankCounts: Array.from({ length: count }, (_, i) => item.subquestionBlankCounts?.[i] ?? 1), subquestionBlankScores: scores.map((score, i) => item.subquestionBlankScores?.[i] ?? [score]), subquestionFillStyles: Array.from({ length: count }, (_, i) => item.subquestionFillStyles?.[i] ?? item.fillStyle), subquestionTypes: Array.from({ length: count }, (_, i) => item.subquestionTypes?.[i] ?? 'solution') })
+  const scores = oldCount ? [...(item.subquestionScores ?? distribute(item.score, oldCount)), 0] : distribute(item.score, 2)
+  Object.assign(item, { score: scores.reduce((sum, value) => sum + value, 0), subquestionCount: count, subquestionScores: scores, subquestionOptionCounts: Array.from({ length: count }, (_, i) => item.subquestionOptionCounts?.[i] ?? item.optionCount), subquestionPartialScores: Array.from({ length: count }, (_, i) => item.subquestionPartialScores?.[i] ?? item.partialScore ?? 0), subquestionBlankCounts: Array.from({ length: count }, (_, i) => item.subquestionBlankCounts?.[i] ?? 1), subquestionBlankScores: scores.map((score, i) => item.subquestionBlankScores?.[i] ?? [score]), subquestionFillStyles: Array.from({ length: count }, (_, i) => item.subquestionFillStyles?.[i] ?? item.fillStyle), subquestionTypes: Array.from({ length: count }, (_, i) => item.subquestionTypes?.[i] ?? 'solution') })
   return next
 }
 
@@ -48,10 +60,13 @@ export interface QuestionBatchPatch extends QuestionItemPatch {
 
 type Item = QuestionGroupDraft['items'][number]
 const round = (value: number) => Math.round(value * 100) / 100
-const distribute = (score: number, count: number) => {
-  const cents = Math.round(score * 100)
-  return Array.from({ length: count }, (_, index) => (Math.floor(cents / count) + (index < cents % count ? 1 : 0)) / 100)
+export const distributeHalfPointScore = (score: number, count: number) => {
+  if (count <= 0) return []
+  const halfPoints = Math.max(0, Math.round(score * 2))
+  const base = Math.floor(halfPoints / count)
+  return Array.from({ length: count }, (_, index) => (base + (index < halfPoints % count ? 1 : 0)) / 2)
 }
+const distribute = distributeHalfPointScore
 const summarize = (draft: QuestionGroupDraft, items: Item[]) => ({
   ...draft, items, questionCount: items.length, startNumber: items[0]?.number ?? draft.startNumber,
   totalScore: round(items.reduce((total, item) => total + item.score, 0)),
@@ -83,18 +98,20 @@ function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch
         const prior = item.subquestionBlankScores?.[index]
         if (affected && patch.blankScore !== undefined) return Array(count).fill(round(patch.blankScore))
         if (prior?.length === count && (!affected || score === undefined)) return prior
+        if (affected && patch.blankCount !== undefined && score === undefined && prior?.length && prior.every((value) => value === prior[0])) return Array(count).fill(prior[0])
         return distribute(scores[index], count)
       })
       next.subquestionScores = next.subquestionBlankScores.map((values) => round(values.reduce((a, b) => a + b, 0)))
     } else next.subquestionScores = scores
     next.score = round(next.subquestionScores.reduce((a, b) => a + b, 0))
-    if (type === 'multiple') next.subquestionPartialScores = next.subquestionScores.map((maxScore, index) =>
+    if (type === 'multiple' || type === 'comprehensive' && subType === 'multiple') next.subquestionPartialScores = next.subquestionScores.map((maxScore, index) =>
       Math.min(maxScore, ((!child || index === subIndex) ? patch.partialScore : undefined) ?? item.subquestionPartialScores?.[index] ?? item.partialScore ?? 0))
   } else {
     if (score !== undefined) next.score = score
     if (fill) {
       next.blankCount = patch.blankCount ?? item.blankCount
       if (patch.blankScore !== undefined) next.blankScores = Array(next.blankCount).fill(round(patch.blankScore))
+      else if (patch.blankCount !== undefined && score === undefined && item.blankScores?.length && item.blankScores.every((value) => value === item.blankScores?.[0])) next.blankScores = Array(next.blankCount).fill(item.blankScores[0])
       else if (score !== undefined || next.blankCount !== item.blankCount) next.blankScores = distribute(next.score, next.blankCount)
       if (next.blankScores?.length) next.score = round(next.blankScores.reduce((a, b) => a + b, 0))
     }
