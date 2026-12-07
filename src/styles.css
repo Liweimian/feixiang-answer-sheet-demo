@@ -982,9 +982,7 @@
 .block-settings-popover.has-slot-keyboard { overflow: visible; }
 .block-settings-popover.answer-settings-popover { width: 350px; overflow: visible; }
 .block-settings-popover.answer-settings-popover.question-answer-popover { z-index: 125; display: grid; gap: 8px; width: 350px; max-width: calc(100vw - 32px); box-sizing: border-box; transform: none; }
-.question-answer-popover-heading { display: flex; align-items: center; justify-content: space-between; min-width: 0; padding: 0 4px; }
-.question-answer-popover-heading strong { font-size: 12px; white-space: nowrap; }
-.question-answer-popover-close { width: 22px; height: 22px; border: 0; background: transparent; color: var(--fx_text_3); cursor: pointer; }
+.question-answer-popover-close { flex: none; width: 22px; height: 22px; margin-left: auto; border: 0; background: transparent; color: var(--fx_text_3); cursor: pointer; }
 .question-answer-controls { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; font-size: 12px; }
 .question-answer-controls > span { flex: none; }
 .question-answer-controls .answer-style-select { flex: 0 0 104px; min-width: 0; }
