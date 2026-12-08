@@ -209,7 +209,7 @@ export function addGroupQuestionSubparts(draft: QuestionGroupDraft, selectedNumb
   const items = draft.items.map((item) => {
     if (!selected.has(item.number)) return item
     const oldCount = item.subquestionCount
-    const count = Math.max(draft.type === 'comprehensive' ? 2 : 1, oldCount + quantity)
+    const count = Math.max(oldCount ? 1 : 2, oldCount + quantity, draft.type === 'comprehensive' ? 2 : 1)
     const oldScores = item.subquestionScores ?? distribute(item.score, oldCount)
     const scores = oldCount ? Array.from({ length: count }, (_, index) => oldScores[index] ?? 0) : distribute(item.score, count)
     const next = { ...item, subquestionCount: count, subquestionScores: scores }

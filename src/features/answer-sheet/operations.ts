@@ -315,7 +315,13 @@ export function mergeObjectiveModules(blocks: AnswerBlock[]): AnswerBlock[] {
 
 /** Keep merged modules flat so another merge still renders every original part. */
 export function sourceParts(block: AnswerBlock): AnswerBlock[] {
-  return block.mergedParts?.length ? block.mergedParts.flatMap(sourceParts) : [block]
+  if (!block.mergedParts?.length) return [block]
+  const seen = new Set<string>()
+  return block.mergedParts.flatMap(sourceParts).filter((part) => {
+    if (seen.has(part.id)) return false
+    seen.add(part.id)
+    return true
+  })
 }
 
 /** Merge an explicit same-page, same-kind selection and keep its source parts reversible. */

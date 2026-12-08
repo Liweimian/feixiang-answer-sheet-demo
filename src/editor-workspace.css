@@ -875,6 +875,7 @@
   gap: 5px 10px;
   min-width: 0;
 }
+.question-structure-score-field { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .question-structure-tools.is-comprehensive:not(.is-compact) { width: min(540px, calc(100% - 16px)); min-width: 0; }
 .question-structure-tools.is-comprehensive.is-compact { width: max-content; max-width: calc(100% - 16px); }
 .question-structure-tools.is-comprehensive .question-structure-toolbar-head { flex-wrap: wrap; white-space: normal; }

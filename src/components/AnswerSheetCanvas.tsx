@@ -93,7 +93,7 @@ function CandidateNumberArea({ settings }: { settings: AnswerSheetSettings }) {
   })}</>
 }
 
-function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, pageCount, selectedBlockIds = [], questionSelection, selectedQuestionNumbers, batchSelectionMode, onSelectBlock, onTitleCommit, onBlockTitleCommit, onMoveBlock, onResizeBlock, onToggleBlockContent, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onDeleteInsertedBlock, onUndo, onRedo, onMergeSelected, canMergeSelected, mergeTooltip, onSelectionChange, onHeaderChange }: PaperPageProps) {
+export function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, pageCount, selectedBlockIds = [], questionSelection, selectedQuestionNumbers, batchSelectionMode, onSelectBlock, onTitleCommit, onBlockTitleCommit, onMoveBlock, onResizeBlock, onToggleBlockContent, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onDeleteInsertedBlock, onUndo, onRedo, onMergeSelected, canMergeSelected, mergeTooltip, onSelectionChange, onHeaderChange }: PaperPageProps) {
   const standard = mode === 'standard'
   const paperSize = settings.paperSize.toLowerCase()
   const pageBlocks = blocks.filter((block) => block.page === page)
@@ -261,6 +261,7 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
           <AnswerBlockView
             key={block.id}
             block={block}
+            subject={paper.subject}
             layout={layout}
             seamlessTop={seamlessTop}
             seamlessLeft={seamlessLeft}
@@ -275,7 +276,9 @@ function PaperPage({ paper, blocks, mode, rulePack, settings, header, page, page
             onMoveCommit={onMoveBlock ? (x, y, targetPage) => onMoveBlock(block.id, x, y, targetPage) : undefined}
             onResizeCommit={onResizeBlock ? (height, width) => onResizeBlock(block.id, height, width) : undefined}
             onToggleContent={onToggleBlockContent ? (element) => onToggleBlockContent(block.id, element) : undefined}
-            questionSelection={questionSelection?.id === block.id || block.mixedGroup && block.mergedParts?.some((part) => part.id === questionSelection?.id) ? questionSelection : undefined}
+            questionSelection={questionSelection?.id === block.id ? questionSelection : undefined}
+            activeMixedPartSelection={block.mixedGroup && block.mergedParts?.some((part) => part.id === questionSelection?.id) ? questionSelection : undefined}
+            activeMixedSelectedQuestionNumbers={block.mixedGroup && block.mergedParts?.some((part) => part.id === questionSelection?.id) ? selectedQuestionNumbers : undefined}
             selectedQuestionNumbers={questionSelection?.id === block.id ? selectedQuestionNumbers : undefined}
             batchSelectionMode={batchSelectionMode && selectedBlockIds.includes(block.id)}
             onQuestionAction={onQuestionAction && (canEditQuestionGroup(block) || block.mixedGroup) ? (number, action, value, editedSubIndex) => onQuestionAction(block.id, number, action, value, editedSubIndex) : undefined}

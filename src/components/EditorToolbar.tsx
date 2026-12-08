@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MetisButton } from '@yuanfudao/metis-web-component'
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, Link2, ListChecks, Save } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Link2, ListChecks, ListOrdered, Save } from 'lucide-react'
 import type { ExamPaper } from '../features/answer-sheet/types'
 
 interface EditorToolbarProps {
@@ -29,6 +29,8 @@ interface EditorToolbarProps {
   onUploadedOriginal?: () => void
   onLinkOriginal?: () => void
   onStageSubjectChange: (stage: string, subject: string) => void
+  reviewMode: boolean
+  onToggleReview: () => void
 }
 
 export function EditorToolbar(props: EditorToolbarProps) {
@@ -46,7 +48,7 @@ export function EditorToolbar(props: EditorToolbarProps) {
   }, [subjectMenuOpen])
   const subjects = menuStage === '小学' ? ['语文', '数学', '英语', '科学', '道德与法治'] : ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '道德与法治']
   return (
-    <section className="editor-toolbar editor-toolbar-compact" data-sec="3">
+    <section className="editor-toolbar editor-toolbar-compact">
       <div className="editor-title-row">
         <button type="button" className="editor-back-link" onClick={props.onBack}><ChevronLeft size={16} />{props.backLabel ?? '返回首页'}</button>
         <div className="editor-paper-title">
@@ -62,13 +64,17 @@ export function EditorToolbar(props: EditorToolbarProps) {
         <div className="toolbar-spacer" />
         {props.onUploadedOriginal && <MetisButton type="bordered" icon={<Eye size={16} />} onClick={props.onUploadedOriginal}>查看原卷</MetisButton>}
         {props.onLinkOriginal && <MetisButton type="bordered" icon={<Link2 size={16} />} onClick={props.onLinkOriginal}>关联原卷</MetisButton>}
-        {<MetisButton type="bordered" icon={<ListChecks size={16} />} disabled={!props.hasAnswerBlocks} onClick={props.onAnswers}>设置答案</MetisButton>}
-        <MetisButton type="bordered" icon={<Eye size={16} />} onClick={props.onPreview}>预览</MetisButton>
+        <MetisButton data-review-anchor="9" type="bordered" icon={<ListChecks size={16} />} disabled={!props.hasAnswerBlocks} onClick={props.onAnswers}>设置答案</MetisButton>
+        <MetisButton data-review-anchor="10" type="bordered" icon={<Eye size={16} />} onClick={props.onPreview}>预览</MetisButton>
         {!props.fromPaper && <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
         {!props.fromPaper && <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>}
         {props.fromPaper && <MetisButton type={props.originalPaperOpen ? 'primary' : 'bordered'} icon={<Eye size={16} />} onClick={props.onOriginalPaper}>查看原卷</MetisButton>}
         {props.fromPaper && <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>}
         {props.fromPaper && <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>}
+        <button type="button" className="studio-review-toggle print-hidden" data-review-anchor="11" aria-expanded={props.reviewMode} aria-controls={props.reviewMode ? 'answer-sheet-review-sidebar' : undefined} onClick={props.onToggleReview}>
+          {props.reviewMode ? <EyeOff size={16} /> : <ListOrdered size={16} />}
+          {props.reviewMode ? '隐藏标注' : '显示标注'}
+        </button>
       </div>
     </section>
   )

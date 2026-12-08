@@ -13,15 +13,15 @@ const types: { type: QuestionGroupType; name: string; preview: string[] }[] = [
 export function QuestionTypeLibrary({ onAdd, onAddMixed, targetMixed, subject }: { onAdd: (type: QuestionGroupType) => void; onAddMixed: () => void; targetMixed?: boolean; subject: string }) {
   return <aside className="question-type-library" aria-label="添加题组">
     <h2>添加题组</h2>
-    {targetMixed && <p className="mixed-library-hint">已选中混合题组 · 点击下方题型加入此组</p>}
+    {targetMixed && subject === '语文' && <p className="mixed-library-hint">已选中混合题组 · 点击下方题型加入此组</p>}
     <div className="question-type-library-items">
-      <button type="button" onClick={onAddMixed} aria-label="添加混合题组">
+      {subject === '语文' && <button type="button" onClick={onAddMixed} aria-label="添加混合题组">
         <span className="question-type-library-preview" aria-hidden="true"><span>1. □ □ □</span><span>2. [A] [B] [C] [D]</span><span>3. __________</span></span>
         <span className="question-type-library-name">混合题组</span>
-      </button>
+      </button>}
       {types.filter(({ type }) => type !== 'essay' || /语文|英语/.test(subject)).map(({ type, name, preview }) => <button type="button" key={type} onClick={() => onAdd(type)} aria-label={`添加${name}`}>
         <span className="question-type-library-preview" aria-hidden="true">
-          {preview.map((line, index) => <span key={index}>{line}</span>)}
+          {preview.map((line, index) => <span key={index}>{subject === '英语' && type === 'judge' ? line.replace('[√]  [×]', '[T]  [F]') : line}</span>)}
         </span>
         <span className="question-type-library-name">{name}</span>
       </button>)}

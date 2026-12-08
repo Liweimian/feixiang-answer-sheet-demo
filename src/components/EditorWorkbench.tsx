@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, FileText, PanelTop, Settings2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, FileText, ListChecks, PanelTop, Settings2 } from 'lucide-react'
 import { examHeaderTemplates } from '../data/headerTemplates'
 import type {
   AnswerBlock,
@@ -28,6 +28,9 @@ interface EditorWorkbenchProps {
   batchSelectionMode?: boolean
   questionStructure?: QuestionStructurePanelProps
   printDocument?: AnswerSheetDocument
+  reviewSidebar?: ReactNode
+  reviewSettingsOpen?: boolean
+  onReviewSidebarChange?: (showSettings: boolean) => void
   onPageChange: (page: number) => void
   onSelect: (id: string, inspectGroup?: boolean) => void
   onUpdate: (patch: Partial<AnswerBlock>) => void
@@ -90,7 +93,7 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
   const printRulePack = props.rulePacks.find((pack) => pack.id === props.printDocument?.rulePackId) ?? props.rulePack
 
   return (
-    <div className="editor-workbench-wrap">
+    <div className={`editor-workbench-wrap${props.reviewSidebar ? ' with-review-sidebar' : ''}${props.reviewSidebar && props.reviewSettingsOpen ? ' with-review-settings' : ''}`}>
       <div ref={toolbarRef} className="workbench-layout-toolbar" aria-label="整卡版面设置">
         <div className="layout-menu-anchor">
           <button type="button" className="layout-menu-trigger" aria-expanded={openMenu === 'layout'} onClick={() => {
@@ -121,6 +124,10 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
           </div>}
         </div>
       </div>
+      {props.reviewSidebar && <div id="answer-sheet-review-sidebar" className="review-sidebar-switch print-hidden" role="group" aria-label="右侧面板">
+        <button type="button" aria-pressed={!props.reviewSettingsOpen} onClick={() => props.onReviewSidebarChange?.(false)}><FileText size={15} /> 产品需求文档</button>
+        <button type="button" data-review-anchor="8" aria-pressed={props.reviewSettingsOpen} onClick={() => props.onReviewSidebarChange?.(true)}><ListChecks size={15} /> 题目与分值</button>
+      </div>}
       <div className="editor-workbench">
         <AnswerSheetConfigPanel
           document={props.document}
@@ -179,6 +186,7 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
           printRulePack={printRulePack}
         />
       </div>
+      {props.reviewSidebar && <div className="review-sidebar-content print-hidden" hidden={props.reviewSettingsOpen}>{props.reviewSidebar}</div>}
     </div>
   )
 }

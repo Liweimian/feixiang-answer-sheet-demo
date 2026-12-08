@@ -8,8 +8,6 @@ import { defaultAnswerSheetDocument } from './data/answerSheetTemplates'
 import type { AnswerSheetDocument } from './features/answer-sheet/types'
 
 export function App() {
-  const params = new URLSearchParams(window.location.search)
-  const reviewMode = params.get('mode') === 'review'
   const [route, setRoute] = useState(window.location.hash)
   const [toolDocument, setToolDocument] = useState<AnswerSheetDocument>()
   const [toolSourceFile, setToolSourceFile] = useState<File>()
@@ -17,18 +15,14 @@ export function App() {
   const [associatedFiles, setAssociatedFiles] = useState<Record<string, File>>({})
 
   useEffect(() => {
-    applyFxZoom()
+    const stopZoom = applyFxZoom()
     const handleHashChange = () => setRoute(window.location.hash)
     window.addEventListener('hashchange', handleHashChange)
-    return () => window.removeEventListener('hashchange', handleHashChange)
+    return () => {
+      stopZoom()
+      window.removeEventListener('hashchange', handleHashChange)
+    }
   }, [])
-
-  const toggleReview = () => {
-    const next = new URL(window.location.href)
-    if (reviewMode) next.searchParams.delete('mode')
-    else next.searchParams.set('mode', 'review')
-    window.location.href = next.toString()
-  }
 
   const goHome = () => {
     setToolDocument(undefined)
@@ -58,7 +52,7 @@ export function App() {
   const generatedFromPaper = Boolean(toolDocument?.settings.linkedPaperId)
 
   return (
-    <AppShell reviewMode={reviewMode} onToggleReview={toggleReview}>
+    <AppShell>
       {route.startsWith('#/homework/paper-compose')
         ? <PaperComposeBridgePage onGenerateAnswerSheet={generateFromPaper} onBack={goHome} />
         : route.startsWith('#/homework/answer-sheet-list') ? <>

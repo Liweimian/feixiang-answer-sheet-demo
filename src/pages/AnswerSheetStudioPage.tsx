@@ -25,6 +25,7 @@ import {
   splitBlock,
   splitMergedBlock,
   splitMergedModulesByCategory,
+  sourceParts,
 } from '../features/answer-sheet/operations'
 import type {
   AnswerBlock,
@@ -43,7 +44,10 @@ import type {
 import { isAnswerableBlock, isQuestionBlockKind } from '../features/answer-sheet/types'
 import { answerSheetService } from '../services/answerSheetService'
 import { EditorToolbar } from '../components/EditorToolbar'
+import { PaperPage } from '../components/AnswerSheetCanvas'
 import { EditorWorkbench } from '../components/EditorWorkbench'
+import { ReviewAnnotations } from '../review/ReviewAnnotations'
+import { ReviewSidebar, type ReviewSelection } from '../review/ReviewSidebar'
 import { PreflightDialog } from '../components/PreflightDialog'
 import { BatchQuestionGroupDialog } from '../components/BatchQuestionGroupDialog'
 import { QuestionGroupDialog } from '../components/QuestionGroupDialog'
@@ -88,6 +92,68 @@ function totalQuestionScore(blocks: AnswerBlock[]): number {
   return blocks.reduce((total, block) => total + (isQuestionBlockKind(block.kind) ? block.score ?? 0 : 0), 0)
 }
 
+function remapAnswerQuestionNumbers(html: string | undefined, numberMap: Map<number, number>) {
+  if (!html || !numberMap.size || typeof globalThis.document === 'undefined') return html
+  const template = globalThis.document.createElement('template')
+  template.innerHTML = html
+  let changed = false
+  for (const element of template.content.querySelectorAll<HTMLElement>('[data-question-number], [data-score-number], [data-blank-key]')) {
+    for (const attribute of ['data-question-number', 'data-score-number', 'data-blank-key']) {
+      const oldValue = element.getAttribute(attribute)
+      if (!oldValue) continue
+      const [number, ...suffix] = oldValue.split('.')
+      const nextNumber = numberMap.get(Number(number))
+      if (nextNumber === undefined || nextNumber === Number(number)) continue
+      element.setAttribute(attribute, [nextNumber, ...suffix].join('.'))
+      if (attribute === 'data-question-number' && !element.hasAttribute('data-subquestion-index') && element.textContent?.trim() === `${number}.`) {
+        element.textContent = `${nextNumber}.`
+      }
+      if (attribute === 'data-score-number') {
+        const label = element.getAttribute('aria-label')
+        if (label) element.setAttribute('aria-label', label.replace(`第${number}题`, `第${nextNumber}题`))
+      }
+      changed = true
+    }
+  }
+  return changed ? template.innerHTML : html
+}
+
+function repairAnswerQuestionNumbers(block: AnswerBlock): AnswerBlock {
+  if (!block.answerRichText) return block
+  const template = globalThis.document.createElement('template')
+  template.innerHTML = block.answerRichText
+  const displayed = [...template.content.querySelectorAll<HTMLElement>('[data-question-number]:not([data-subquestion-index])')]
+    .map((element) => Number(element.dataset.questionNumber))
+    .filter((number) => Number.isInteger(number))
+  const target = questionNumbers(block.range)
+  if (displayed.length !== target.length) return block
+  const answerRichText = remapAnswerQuestionNumbers(block.answerRichText, new Map(displayed.map((number, index) => [number, target[index]])))
+  return answerRichText === block.answerRichText ? block : { ...block, answerRichText }
+}
+
+function normalizeMixedGroups(document: AnswerSheetDocument): AnswerSheetDocument {
+  let changed = false
+  const blocks = document.blocks.map((block) => {
+    if (!block.mixedGroup || !block.mergedParts?.length) return block
+    const parts = sourceParts(block).map(repairAnswerQuestionNumbers)
+    const hasDuplicateParts = parts.length !== block.mergedParts.length
+    const parentSharesPartId = parts.some((part) => part.id === block.id)
+    const repairedAnswers = parts.some((part, index) => part !== block.mergedParts?.[index])
+    if (!hasDuplicateParts && !parentSharesPartId && !repairedAnswers) return block
+    changed = true
+    const duplicateHeight = Math.max(0, block.mergedParts.reduce((sum, part) => sum + part.height, 0) - parts.reduce((sum, part) => sum + part.height, 0))
+    return {
+      ...block,
+      id: parentSharesPartId ? createEntityId('mixed') : block.id,
+      mergedParts: parts,
+      range: formatQuestionRange(parts.flatMap((part) => questionNumbers(part.range))),
+      score: Math.round(parts.reduce((sum, part) => sum + (part.score ?? 0), 0) * 100) / 100,
+      height: Math.max(100, block.height - duplicateHeight),
+    }
+  })
+  return changed ? { ...document, blocks, paper: { ...document.paper, score: totalQuestionScore(blocks) } } : document
+}
+
 function shiftQuestionNumbers(blocks: AnswerBlock[], after: number, amount = 1): AnswerBlock[] {
   const shiftKeys = <T,>(entries?: Record<string, T>) => entries && Object.fromEntries(Object.entries(entries).map(([key, value]) => {
     const [number, ...suffix] = key.split('.')
@@ -114,6 +180,7 @@ function shiftQuestionNumbers(blocks: AnswerBlock[], after: number, amount = 1):
       questionLineCounts: shiftKeys(block.questionLineCounts),
       answerSlotSettings: shiftKeys(block.answerSlotSettings),
       questionPrefixes: shiftKeys(block.questionPrefixes),
+      answerRichText: remapAnswerQuestionNumbers(block.answerRichText, new Map(numbers.filter((number) => number > after).map((number) => [number, number + amount]))),
       mergedParts: block.mergedParts ? shiftQuestionNumbers(block.mergedParts, after, amount) : undefined,
     }
   })
@@ -128,9 +195,16 @@ interface AnswerSheetStudioPageProps {
 }
 
 export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onAssociateSource, onBack, backLabel = '返回首页' }: AnswerSheetStudioPageProps) {
-  const [document, setDocument] = useState<AnswerSheetDocument>(() => normalizeHeaderIdentity(initialDocument ? structuredClone(initialDocument) : cloneDefaultDocument()))
+  const [document, setDocument] = useState<AnswerSheetDocument>(() => normalizeMixedGroups(normalizeHeaderIdentity(initialDocument ? structuredClone(initialDocument) : cloneDefaultDocument())))
   const documentRef = useRef(document)
   documentRef.current = document
+  useEffect(() => {
+    const repaired = normalizeMixedGroups(documentRef.current)
+    if (repaired !== documentRef.current) {
+      documentRef.current = repaired
+      setDocument(repaired)
+    }
+  }, [document])
   const [history, setHistory] = useState<AnswerSheetDocument[]>([])
   const [future, setFuture] = useState<AnswerSheetDocument[]>([])
   const [questionGroupBatchResult, setQuestionGroupBatchResult] = useState<{ id: string; after: AnswerSheetDocument; removedCount?: number }>()
@@ -145,8 +219,13 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState('刚刚')
   const [preflightOpen, setPreflightOpen] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const studioRef = useRef<HTMLDivElement>(null)
+  const [reviewMode, setReviewMode] = useState(() => new URLSearchParams(window.location.search).get('mode') === 'review')
+  const [reviewSelection, setReviewSelection] = useState<ReviewSelection>()
+  const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false)
+  const [reviewTargetFound, setReviewTargetFound] = useState(true)
   const downloadingRef = useRef(false)
   const [downloading, setDownloading] = useState(false)
   const [printDocument, setPrintDocument] = useState<AnswerSheetDocument>()
@@ -427,9 +506,10 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     const choice = { ...mixedPart('single', start + 1, 4, [...blocks, fill]), page: fill.page, canvasY: (fill.canvasY ?? 0) + fill.height }
     const solution = { ...mixedPart('solution', start + 5, 2, [...blocks, fill, choice]), page: fill.page, canvasY: (choice.canvasY ?? 0) + choice.height }
     const merged = mergeSelectedBlocks([...blocks, fill, choice, solution], [fill.id, choice.id, solution.id])
-    const nextBlocks = merged.map((block) => block.id === fill.id ? { ...block, kind: 'mixed' as const, title: '基础·运用', mixedGroup: true } : block)
+    const mixedId = createEntityId('mixed')
+    const nextBlocks = merged.map((block) => block.id === fill.id ? { ...block, id: mixedId, kind: 'mixed' as const, title: '基础·运用', mixedGroup: true } : block)
     commitBlocks(nextBlocks)
-    setSelectedBlockId(fill.id)
+    setSelectedBlockId(mixedId)
     setActivePage(fill.page)
     MetisMessage.success('已添加混合题组；选中后点击左侧题型可继续加入')
   }
@@ -509,21 +589,24 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     const usesBlankAnswer = current.kind === 'short-answer' && draft.type !== 'fill'
       && (current.answerAreaOverride ? current.responseStyle : settings.subjectiveAnswerStyle) === 'blank'
     if (usesBlankAnswer) {
-      next.answerRichText = refreshBlankAnswerHtml(current, next, removedParts)
+      next.answerRichText = refreshBlankAnswerHtml(current, next, removedParts, paper.subject)
       const printedRows = draft.items.reduce((count, item) => count + Math.max(1, item.subquestionCount), 0)
       const priorRows = previous.items.reduce((count, item) => count + Math.max(1, item.subquestionCount), 0)
       if (printedRows > priorRows) next.height = Math.max(next.height, 35 + printedRows * 52)
     }
-    let nextBlocks = mixedParent ? sourceBlocks.map((block) => {
+    let nextBlocks = mixedParent ? sourceBlocks.flatMap((block) => {
       if (block.id !== mixedParent.id) return block
-      const parts = (block.mergedParts ?? []).flatMap((part) => part.id !== current.id ? [part] : draft.items.length ? [next] : [])
-      return {
+      const uniqueParts = sourceParts(block)
+      const parts = uniqueParts.flatMap((part) => part.id !== current.id ? [part] : draft.items.length ? [next] : [])
+      if (!parts.length) return []
+      const duplicateHeight = Math.max(0, (block.mergedParts ?? []).reduce((sum, part) => sum + part.height, 0) - uniqueParts.reduce((sum, part) => sum + part.height, 0))
+      return [{
         ...block,
         mergedParts: parts,
         range: formatQuestionRange(parts.flatMap((part) => questionNumbers(part.range))),
         score: Math.round(parts.reduce((sum, part) => sum + (part.score ?? 0), 0) * 100) / 100,
-        height: Math.max(100, block.height + (draft.items.length ? next.height : 0) - current.height),
-      }
+        height: Math.max(100, block.height - duplicateHeight + (draft.items.length ? next.height : 0) - current.height),
+      }]
     }) : draft.items.length ? sourceBlocks.map((block) => block.id === current.id ? next : block) : sourceBlocks.filter((block) => block.id !== current.id)
     if (next.height > current.height) {
       const firstPaper = window.document.querySelector<HTMLElement>('.paper-stack .answer-paper')
@@ -539,7 +622,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     const nextDocument = { ...document, blocks: nextBlocks, pageCount: Math.max(document.pageCount, ...nextBlocks.map((block) => block.page)), paper: { ...paper, score: totalQuestionScore(nextBlocks) } }
     commitDocument(nextDocument)
     if (solutionBatch && !draft.items.length) setQuestionGroupBatchResult({ id: current.id, after: nextDocument, removedCount: previous.items.length })
-    if (!draft.items.length) setSelectedBlockId(mixedParent?.id ?? '')
+    if (!draft.items.length) setSelectedBlockId(mixedParent && nextBlocks.some((block) => block.id === mixedParent.id) ? mixedParent.id : '')
     if (deletedNumber !== undefined) {
       setDeletedQuestion({ id: current.id, number: deletedNumber, after: nextDocument })
       setStructure(undefined)
@@ -592,7 +675,11 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
 
   const handleQuestionAction = (id: string, number: number | undefined, action: string, value?: number, editedSubIndex?: number) => {
     if (action.startsWith('mixed-part-action:')) {
-      const [, partId, partAction] = action.split(':')
+      const payload = action.slice('mixed-part-action:'.length)
+      const separator = payload.indexOf(':')
+      if (separator < 0) return
+      const partId = payload.slice(0, separator)
+      const partAction = payload.slice(separator + 1)
       handleQuestionAction(partId, number, partAction, value, editedSubIndex)
       return
     }
@@ -608,7 +695,8 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       setCanvasBatchMode(false)
       return
     }
-    const current = blocks.find((block) => block.id === id) ?? blocks.flatMap((block) => block.mixedGroup ? block.mergedParts ?? [] : []).find((part) => part.id === id)
+    const current = blocks.flatMap((block) => block.mixedGroup ? sourceParts(block) : []).find((part) => part.id === id)
+      ?? blocks.find((block) => block.id === id)
     const parent = blocks.find((block) => block.mixedGroup && block.mergedParts?.some((part) => part.id === id))
     if (!current || !canEditQuestionGroup(current)) return
     if (fromPaper && ['insert-after', 'delete', 'delete-subquestion', 'add-subquestion'].includes(action)) return
@@ -725,7 +813,8 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       const source = draft.items.find((item) => item.number === number)
       if (!source) return
       const shiftedBlocks = shiftQuestionNumbers(blocks, number)
-      const shiftedCurrent = shiftedBlocks.find((block) => block.id === id) ?? shiftedBlocks.flatMap((block) => block.mixedGroup ? block.mergedParts ?? [] : []).find((part) => part.id === id)
+      const shiftedCurrent = shiftedBlocks.flatMap((block) => block.mixedGroup ? sourceParts(block) : []).find((part) => part.id === id)
+        ?? shiftedBlocks.find((block) => block.id === id)
       if (!shiftedCurrent) return
       const shiftedDraft = editableQuestionGroup(shiftedCurrent)
       const sourceIndex = shiftedDraft.items.findIndex((item) => item.number === number)
@@ -782,9 +871,24 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     MetisMessage.success('答案已保存')
   }
 
-  const structureBlock = structure?.id === selectedBlockId ? blocks.find((block) => block.id === structure.id && !block.locked) : blocks.find((block) => block.id === selectedBlockId && block.mixedGroup)?.mergedParts?.find((part) => part.id === structure?.id && !part.locked)
+  const structureBlock = blocks.find((block) => block.id === selectedBlockId && block.mixedGroup)?.mergedParts?.find((part) => part.id === structure?.id && !part.locked)
+    ?? blocks.find((block) => block.id === structure?.id && !block.locked && !block.mixedGroup)
   const structureDraft = structureBlock ? editableQuestionGroup(structureBlock) : undefined
   const structureItem = structureDraft?.items.find((item) => item.number === structure?.number)
+
+  useEffect(() => {
+    const selectedParent = blocks.find((block) => block.id === selectedBlockId && block.mixedGroup)
+    if (!selectedParent || !structureBlock || structure?.number === undefined || fromPaper || canvasBatchMode || canvasQuestionSelection.length > 1) return
+    const deleteMixedQuestion = (event: KeyboardEvent) => {
+      if (!['Delete', 'Backspace'].includes(event.key) || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const active = window.document.activeElement as HTMLElement | null
+      if (active?.isContentEditable || active?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]') || window.document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      event.preventDefault()
+      handleQuestionAction(structureBlock.id, structure.number!, structure.subIndex === undefined ? 'delete' : 'delete-subquestion', undefined, structure.subIndex)
+    }
+    window.document.addEventListener('keydown', deleteMixedQuestion)
+    return () => window.document.removeEventListener('keydown', deleteMixedQuestion)
+  }, [blocks, selectedBlockId, structureBlock, structure?.number, structure?.subIndex, fromPaper, canvasBatchMode, canvasQuestionSelection.length])
 
   const suggestedQuestionStart = Math.max(0, ...blocks.flatMap((block) => questionNumbers(block.range))) + 1
 
@@ -1209,6 +1313,20 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
         <EditorToolbar
               paper={paper}
               backLabel={backLabel}
+              reviewMode={reviewMode}
+              onToggleReview={() => {
+                setReviewSelection(undefined)
+                setReviewSettingsOpen(false)
+                setReviewTargetFound(true)
+                if (reviewMode) {
+                  const url = new URL(window.location.href)
+                  if (url.searchParams.get('mode') === 'review') {
+                    url.searchParams.delete('mode')
+                    window.history.replaceState(window.history.state, '', url)
+                  }
+                }
+                setReviewMode(!reviewMode)
+              }}
               draftVersion={draftVersion}
               publishedVersion={published?.version}
               saving={saving}
@@ -1225,7 +1343,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onUndo={undo}
               onRedo={redo}
               onSave={() => void saveNow()}
-              onPreview={() => printSnapshot(document)}
+              onPreview={() => setPreviewOpen(true)}
               onPreflight={() => setPreflightOpen(true)}
               downloading={downloading}
               onDownload={() => void downloadPdf()}
@@ -1240,6 +1358,9 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
         {!fromPaper && <QuestionTypeLibrary subject={paper.subject} onAdd={addLibraryType} onAddMixed={addMixedGroup} targetMixed={Boolean(blocks.find((block) => block.id === selectedBlockId)?.mixedGroup)} />}
         <EditorWorkbench
               document={document}
+              reviewSidebar={reviewMode && <ReviewSidebar selected={reviewSelection} targetFound={reviewTargetFound} onLocate={(id) => setReviewSelection({ id, source: 'document' })} />}
+              reviewSettingsOpen={reviewSettingsOpen}
+              onReviewSidebarChange={setReviewSettingsOpen}
               rulePacks={rulePacks}
               rulePack={rulePack}
               activePage={activePage}
@@ -1251,7 +1372,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onMove={moveBlock}
               onDelete={deleteSelected}
               onAdd={addBlock}
-              questionSelection={structureBlock && structureItem ? { id: structureBlock.id, number: structureItem.number, subIndex: structure?.subIndex, expandDetails: structure?.expandDetails } : undefined}
+              questionSelection={structureBlock && (structureItem || blocks.some((block) => block.mixedGroup && block.mergedParts?.some((part) => part.id === structureBlock.id))) ? { id: structureBlock.id, number: structureItem?.number ?? questionNumbers(structureBlock.range)[0], subIndex: structure?.subIndex, expandDetails: structure?.expandDetails } : undefined}
               selectedQuestionNumbers={structureBlock && (canvasBatchMode || canvasQuestionSelection.length > 1) ? canvasQuestionSelection : []}
               batchSelectionMode={canvasBatchMode}
               questionStructure={structureBlock && structureDraft ? {
@@ -1344,6 +1465,11 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
           onClose={() => setOriginalPaperOpen(false)}
         />}
       </div>
+      {reviewMode && !previewOpen && <ReviewAnnotations studioRef={studioRef} selected={reviewSelection} onLocateResult={setReviewTargetFound} onSelect={(id) => {
+        setReviewSelection({ id, source: 'page' })
+        setReviewSettingsOpen(false)
+        setReviewTargetFound(true)
+      }} />}
 
       <PreflightDialog
         open={preflightOpen}
@@ -1365,6 +1491,12 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       <QuestionGroupDialog open={questionGroupOpen} suggestedStart={suggestedQuestionStart} type={questionGroupType} subject={paper.subject} onClose={() => setQuestionGroupOpen(false)} onSubmit={addQuestionGroup} />
       <ObjectiveAnswerDialog open={objectiveAnswerOpen} blocks={blocks} onClose={() => setObjectiveAnswerOpen(false)} onSave={saveAnswers} />
       <SourcePaperPreviewDialog file={uploadedSourceOpen ? uploadedSourceFile : undefined} onClose={() => setUploadedSourceOpen(false)} />
+      {previewOpen && <div className="answer-sheet-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false) }}>
+        <div className="answer-sheet-preview-dialog" role="dialog" aria-modal="true" aria-label="答题卡预览" onKeyDown={(event) => { if (event.key === 'Escape') setPreviewOpen(false) }}>
+          <header className="answer-sheet-preview-header"><strong>答题卡预览</strong><span>共 {document.pageCount} 面</span><button type="button" autoFocus onClick={() => setPreviewOpen(false)}>关闭</button></header>
+          <div className="answer-sheet-preview-pages">{Array.from({ length: document.pageCount }, (_, index) => <PaperPage key={index + 1} paper={paper} blocks={blocks} mode={document.mode} rulePack={rulePack} settings={settings} header={document.header} page={index + 1} pageCount={document.pageCount} />)}</div>
+        </div>
+      </div>}
       <input ref={associateSourceInputRef} type="file" hidden onChange={(event) => {
         const file = event.target.files?.[0]
         if (file) onAssociateSource?.(file)
