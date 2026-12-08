@@ -1489,7 +1489,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       />
       <BatchQuestionGroupDialog open={batchGroupOpen} subject={paper.subject} suggestedStart={suggestedQuestionStart} onClose={() => setBatchGroupOpen(false)} onSubmit={addBatchQuestionGroups} />
       <QuestionGroupDialog open={questionGroupOpen} suggestedStart={suggestedQuestionStart} type={questionGroupType} subject={paper.subject} onClose={() => setQuestionGroupOpen(false)} onSubmit={addQuestionGroup} />
-      <ObjectiveAnswerDialog open={objectiveAnswerOpen} blocks={blocks} onClose={() => setObjectiveAnswerOpen(false)} onSave={saveAnswers} />
+      {!fromPaper && <ObjectiveAnswerDialog open={objectiveAnswerOpen} blocks={blocks} onClose={() => setObjectiveAnswerOpen(false)} onSave={saveAnswers} />}
       <SourcePaperPreviewDialog file={uploadedSourceOpen ? uploadedSourceFile : undefined} onClose={() => setUploadedSourceOpen(false)} />
       {previewOpen && <div className="answer-sheet-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false) }}>
         <div className="answer-sheet-preview-dialog" role="dialog" aria-modal="true" aria-label="答题卡预览" onKeyDown={(event) => { if (event.key === 'Escape') setPreviewOpen(false) }}>
