@@ -1,3 +1,4 @@
+import { ReviewWindow } from '../review/ReviewWindow'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, FileText, PanelTop, Settings2 } from 'lucide-react'
 import { examHeaderTemplates } from '../data/headerTemplates'
@@ -180,7 +181,7 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
           printRulePack={printRulePack}
         />
       </div>
-      {props.reviewSidebar && <div id="answer-sheet-review-sidebar" className="review-sidebar-content print-hidden">{props.reviewSidebar}</div>}
+      {props.reviewSidebar && <ReviewWindow>{props.reviewSidebar}</ReviewWindow>}
     </div>
   )
 }

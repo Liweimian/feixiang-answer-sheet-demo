@@ -26,8 +26,11 @@
   right: 20px;
   width: min(380px, calc(100vw - 32px));
   height: min(720px, calc(100dvh - 128px));
-  min-width: 0;
-  min-height: 0;
+  min-width: min(300px, calc(100vw - 16px));
+  min-height: min(240px, calc(100dvh - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  resize: both;
   overflow: hidden;
   border: 1px solid #ded8f0;
   border-radius: 12px;
@@ -91,3 +94,6 @@
 @media print {
   .answer-sheet-review-annotations, .review-sidebar-switch, .review-sidebar-content, .studio-review-toggle { display: none !important; }
 }
+
+.review-document-title { cursor: move; touch-action: none; user-select: none; }
+.review-sidebar-content { --editor-ink: #252b3d; --editor-secondary: #626d85; --editor-accent: #4f46b5; --editor-accent-soft: #eeedfa; --editor-divider: #eeedfa; --editor-sidebar: #fff; }

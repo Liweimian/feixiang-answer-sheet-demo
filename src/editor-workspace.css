@@ -1696,3 +1696,29 @@
   min-width: 310px;
   box-sizing: border-box;
 }
+
+/* Numbering belongs to the same question toolbar surface. */
+.question-structure-tools.is-compact:has(.question-number-menu) {
+  min-width: 252px;
+  box-sizing: border-box;
+  border-radius: 9px 9px 0 0;
+  box-shadow: none;
+}
+.question-structure-tools .question-number-action { position: static; }
+.question-structure-tools .question-number-action > .question-number-menu {
+  top: 100%;
+  left: -1px;
+  right: auto;
+  width: calc(100% + 2px);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  box-shadow: 0 9px 16px #30255b18;
+}
+.question-structure-tools .question-number-menu > input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}

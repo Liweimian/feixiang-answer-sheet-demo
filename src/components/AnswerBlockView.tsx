@@ -1824,7 +1824,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                   <div className="question-answer-menu-actions"><button type="button" className="question-answer-popover-confirm" onClick={() => setInlineAnswerMenu(null)}>确定</button></div>
                 </div>}
               </span>}
-              {selectedFillSubquestion && inlineFillCount > 1 && <span className="question-number-action">
+              {(inlineFillScore || isFillAnswerBlock && subquestionCount === 0) && inlineFillCount > 1 && <span className="question-number-action">
                 <button type="button" className="question-structure-add question-option-action" aria-label="空序号设置" aria-expanded={inlineNumberMenu === structureTarget} data-tooltip="设置当前小题各空序号" title="空序号设置" onClick={() => {
                   if (inlineNumberMenu === structureTarget) { setInlineNumberMenu(null); return }
                   openInlineNumberSettings(structureTarget, selectedFillSubquestion ? structureSubTarget ?? undefined : undefined)
@@ -1833,7 +1833,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                   const questionIndex = questionNumbers(block.range).indexOf(structureTarget)
                   const targetName = settingsBlankTarget?.subIndex === undefined ? `第${structureTarget}题` : `第${structureTarget}题（${settingsBlankTarget.subIndex + 1}）`
                   return <div className="question-number-menu" role="group" aria-label={`${targetName}空序号设置`} onPointerDown={(event) => event.stopPropagation()}>
-                    <strong>{targetName}各空序号</strong>
+                    <strong>修改序号</strong>
                     <input value={slotNumberDrafts[questionIndex] ?? ''} aria-label={`${targetName}各空序号`} onFocus={(event) => { setActiveNumberInput(questionIndex); rememberSlotSelection(questionIndex, event.currentTarget) }} onSelect={(event) => rememberSlotSelection(questionIndex, event.currentTarget)} onPointerUp={(event) => rememberSlotSelection(questionIndex, event.currentTarget)} onClick={(event) => rememberSlotSelection(questionIndex, event.currentTarget)} onKeyUp={(event) => rememberSlotSelection(questionIndex, event.currentTarget)} onChange={(event) => { rememberSlotSelection(questionIndex, event.currentTarget); setSlotNumberErrors((errors) => errors.map((error, index) => index === questionIndex ? '' : error)); setSlotNumberDrafts((drafts) => drafts.map((draft, index) => index === questionIndex ? event.target.value : draft)) }} onKeyDown={(event) => { if (event.key === 'Enter') commitSlotNumbers() }} />
                     {activeNumberInput === questionIndex && <div className="slot-number-keyboard" role="group" aria-label={`第${structureTarget}题序号键盘`}>
                       {slotKeyboardRows.map((row) => <div className="slot-keyboard-row" key={row.label}>
@@ -1951,7 +1951,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
               setInlineAnswerMenu(hoveredPreset.number)
             } else openQuestionSettings(hoveredPreset.number, 'answer', event.currentTarget)
           }}><Pencil size={16} /></button>}
-          {hoveredPreset.subIndex !== undefined && hoveredFill && hoveredBlankCount > 1 && <button type="button" title="空序号设置" aria-label="空序号设置" onClick={() => { setHoveredPreset(null); setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex ?? null }); openInlineNumberSettings(hoveredPreset.number, hoveredPreset.subIndex) }}><ListOrdered size={16} /></button>}
+          {hoveredFill && hoveredBlankCount > 1 && <button type="button" title="空序号设置" aria-label="空序号设置" onClick={() => { setHoveredPreset(null); setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex ?? null }); openInlineNumberSettings(hoveredPreset.number, hoveredPreset.subIndex) }}><ListOrdered size={16} /></button>}
           {!structureLocked && <button type="button" className="danger" disabled={cannotDeleteHoveredSubquestion} title={cannotDeleteHoveredSubquestion ? '综合题至少保留两道小题' : hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} aria-label={hoveredPreset.subIndex === undefined ? '删除题目' : '删除小题'} onClick={() => onQuestionAction(hoveredPreset.number, hoveredPreset.subIndex === undefined ? 'delete' : 'delete-subquestion', undefined, hoveredPreset.subIndex)}><Trash2 size={15} /></button>}
         </>
         <button type="button" title="关闭操作" aria-label="关闭操作" onClick={() => setHoveredPreset(null)}>×</button>
