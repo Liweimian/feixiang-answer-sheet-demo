@@ -557,7 +557,8 @@ function ShortAnswerContent({
                 const blanksInPart = owningSubIndex >= 0 ? item?.subquestionBlankCounts?.[owningSubIndex] ?? 1 : slotCount
                 const blankNumber = slotIndex - firstBlankIndex
                 const slotKey = `${no}.${slotNumber}`
-                const circleLabel = blanksInPart > 1 ? block.answerBlankLabels?.[slotKey] ?? circledNumbers[blankNumber] ?? String(blankNumber + 1) : null
+                const blankLabelKey = item?.subquestionCount && owningSubIndex >= 0 ? `${no}.${owningSubIndex + 1}.${blankNumber + 1}` : slotKey
+                const circleLabel = blanksInPart > 1 ? block.answerBlankLabels?.[blankLabelKey] ?? circledNumbers[blankNumber] ?? String(blankNumber + 1) : null
                 const setting = block.answerSlotSettings?.[slotKey]
                 const rawStyle = setting?.style ?? block.responseStyle ?? 'lines'
                 const style: FillSlotStyle = ['lines', 'bracket', 'squares', 'composition', 'tian', 'mi', 'four-line'].includes(rawStyle)
@@ -569,7 +570,7 @@ function ShortAnswerContent({
                 const wrappedLineCount = style === 'lines' ? Math.max(widthWrappedCount, cellCount) : 1
                 const finalLinePercent = widthPercent > 300 ? ((widthPercent - 1) % 300) + 1 : 300
                 const firstLinePercent = widthWrappedCount > 1 ? finalLinePercent : widthPercent
-                return <span key={slotIndex} className={`fill-slot-item slot-style-${style} ${wrappedLineCount > 1 ? 'wrapped-slot-item' : ''}`} style={style === 'lines' ? { width: `${Math.min(firstLinePercent, 300) * 0.29}%` } : undefined}>
+                return <span key={slotIndex} data-question-row={item?.subquestionCount ? no : undefined} data-subquestion-index={item?.subquestionCount ? owningSubIndex : undefined} className={`fill-slot-item slot-style-${style} ${wrappedLineCount > 1 ? 'wrapped-slot-item' : ''}`} style={style === 'lines' ? { width: `${Math.min(firstLinePercent, 300) * 0.29}%` } : undefined}>
                   <span
                     className={`${onSlotClick ? 'fill-slot-clickable' : ''} ${activeSlotKey === slotKey ? 'active-slot' : ''} ${wrappedLineCount > 1 ? 'wrapped-slot' : ''}`}
                     role={onSlotClick ? 'button' : undefined}
@@ -1533,6 +1534,16 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
       label.setAttribute('tabindex', locked ? '-1' : '0')
       label.setAttribute('aria-label', `编辑第${label.dataset.questionNumber}题${label.dataset.subquestionIndex === undefined ? '' : `第${Number(label.dataset.subquestionIndex) + 1}小题`}`)
     })
+    root.querySelectorAll<HTMLElement>('.short-answer-slot-row').forEach((row) => {
+      const number = Number(row.dataset.questionRow)
+      const subIndex = questionSelection?.number === number ? questionSelection.subIndex : undefined
+      if (subIndex != null) row.classList.remove('question-row-active')
+      row.querySelectorAll<HTMLElement>('.fill-slot-item[data-subquestion-index]').forEach((slot) => {
+        const index = Number(slot.dataset.subquestionIndex)
+        slot.classList.toggle('question-row-active', selected && questionSelection?.number === number && (subIndex == null || subIndex === index))
+        slot.classList.toggle('question-row-toolbar-active', hoveredQuestion?.number === number && hoveredQuestion.subIndex === index)
+      })
+    })
     if (block.kind === 'objective') root.querySelectorAll<HTMLElement>('.bubble-row[data-question-row]').forEach((row) => {
       const sameQuestion = hoveredQuestion?.number === Number(row.dataset.questionRow)
       const sameSubquestion = hoveredQuestion?.subIndex === (row.dataset.subquestionIndex === undefined ? null : Number(row.dataset.subquestionIndex))
@@ -1721,7 +1732,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
           const label = row?.querySelector<HTMLElement>('[data-question-number]') ?? row
           const number = Number(row?.dataset.questionRow ?? label?.dataset.questionNumber)
           if (row && Number.isFinite(number)) {
-            onQuestionAction?.(number, 'select', label?.dataset.subquestionIndex === undefined ? undefined : Number(label.dataset.subquestionIndex))
+            onQuestionAction?.(number, 'select', row.dataset.subquestionIndex === undefined ? label?.dataset.subquestionIndex === undefined ? undefined : Number(label.dataset.subquestionIndex) : Number(row.dataset.subquestionIndex))
             return
           }
         }
