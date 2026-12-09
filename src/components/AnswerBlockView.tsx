@@ -812,7 +812,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
       const rootBounds = root.getBoundingClientRect()
       const toolbarBounds = toolbar.getBoundingClientRect()
       const scale = rootBounds.width / root.offsetWidth || 1
-      const width = toolbarBounds.width / scale
+      const width = Math.max(310, toolbarBounds.width / scale)
       setQuestionAnswerPosition({
         top: (toolbarBounds.bottom - rootBounds.top) / scale - 1,
         left: (toolbarBounds.left - rootBounds.left) / scale,
@@ -1408,7 +1408,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
     const next = {
       top: (toolbarBounds.bottom - rootBounds.top) / scale - 1,
       left: (toolbarBounds.left - rootBounds.left) / scale,
-      width: toolbarBounds.width / scale,
+      width: Math.max(310, toolbarBounds.width / scale),
     }
     setQuestionAnswerPosition((current) => Math.abs(current.top - next.top) < .5 && Math.abs(current.left - next.left) < .5 && Math.abs(current.width - next.width) < .5 ? current : next)
   }, [settingsPanel, settingsQuestion, structureTarget, hoveredQuestion?.number])
@@ -1776,7 +1776,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
           <div className="question-structure-title-actions">
             {<>
               {(inlineFillScore || comprehensiveSubquestion || selectedMultipleQuestion) && !showQuestionDetailRows && <span className="question-fill-settings-action question-fill-settings-anchor">
-                {structureHasMore && fillSettingsOpen && <div className={`question-fill-settings-menu ${comprehensiveSubquestion && selectedSubType === 'multiple' ? 'is-multiple-choice' : ''}`} role="group" aria-label={inlineFillScore ? '填空与分值设置' : '小题设置'} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+                {structureHasMore && fillSettingsOpen && <div className={`question-fill-settings-menu ${inlineFillScore ? 'is-fill-score-settings' : ''} ${comprehensiveSubquestion && selectedSubType === 'multiple' ? 'is-multiple-choice' : ''}`} role="group" aria-label={inlineFillScore ? '填空与分值设置' : '小题设置'} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
                   {canChangeComprehensiveType && <label>题型<select aria-label={`第${structureTarget}题第${structureSubTarget + 1}小题题型`} value={selectedSubType ?? 'solution'} onChange={(event) => onQuestionAction(structureTarget, `subquestion-type:${event.currentTarget.value}`, undefined, structureSubTarget)}><option value="single">单选题</option><option value="multiple">多选题</option><option value="judge">判断题</option><option value="fill">填空题</option><option value="solution">解答题</option>{selectedSubType === 'essay' && <option value="essay">作文题</option>}</select></label>}
                   {canChangeComprehensiveType && (selectedSubType === 'single' || selectedSubType === 'multiple') && <label><InlineQuestionNumber value={selectedOptionCount ?? 4} label={`第${structureTarget}题第${structureSubTarget + 1}小题选项数`} unit="个选项" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} alwaysShowStepper onCommit={(count) => onQuestionAction(structureTarget, 'option-count', count, structureSubTarget)} /></label>}
                   {structureLocked && selectedMultipleQuestion && <label>分值 <InlineQuestionNumber value={structureSummaryScore} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'score', score, structureSubTarget ?? undefined)} /></label>}
@@ -1806,7 +1806,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                 {(isFillAnswerBlock || selectedFillSubquestion) && inlineAnswerMenu === structureTarget && <div className="question-answer-menu" role="group" aria-label={`第${structureTarget}题作答设置`} onPointerDown={(event) => event.stopPropagation()}>
                   {(selectedFillSubquestion && structureSubTarget !== null
                     ? Array.from({ length: inlineFillCount }, (_, index) => index + 1)
-                    : block.answerSlotNumbers?.[questionNumbers(block.range).indexOf(structureTarget)] ?? Array.from({ length: block.answerSlotCounts?.[questionNumbers(block.range).indexOf(structureTarget)] ?? 1 }, (_, index) => index + 1)).map((slot, index) => {
+                    : block.answerSlotNumbers?.[questionNumbers(block.range).indexOf(structureTarget)]?.length ? block.answerSlotNumbers[questionNumbers(block.range).indexOf(structureTarget)] : Array.from({ length: Math.max(1, block.answerSlotCounts?.[questionNumbers(block.range).indexOf(structureTarget)] ?? 1) }, (_, index) => index + 1)).map((slot, index) => {
                     const slotKey = selectedFillSubquestion && structureSubTarget !== null ? `${structureTarget}.${structureSubTarget + 1}.${slot}` : `${structureTarget}.${slot}`
                     const slotStyle = block.answerSlotSettings?.[slotKey]?.style ?? effectiveSubjectiveStyle
                     const count = block.answerSlotSettings?.[slotKey]?.count ?? (slotStyle === 'composition' ? 40 : ['tian', 'mi', 'squares'].includes(slotStyle) ? 4 : 1)
@@ -1992,7 +1992,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
       {settingsPanel === 'answer' && hasAnswerSettings ? <div className={`block-settings-popover answer-settings-popover${settingsQuestion === null ? ' block-module-popover' : ''}${settingsQuestion !== null && (isSubjectiveAnswerBlock || block.kind === 'essay') ? ' question-answer-popover' : ''}`} style={settingsQuestion !== null && (isSubjectiveAnswerBlock || block.kind === 'essay') ? questionAnswerPosition : undefined} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
         {settingsQuestion !== null && (isSubjectiveAnswerBlock || block.kind === 'essay') ? null : <div className="block-settings-title"><strong>{settingsQuestion === null ? '批量作答设置' : `第${settingsQuestion}题作答设置`}</strong><button type="button" onClick={() => setSettingsPanel(null)}>完成</button></div>}
         {settingsQuestion !== null && isFillAnswerBlock ? <>
-          {(block.answerSlotNumbers?.[questionNumbers(block.range).indexOf(settingsQuestion)] ?? Array.from({ length: block.answerSlotCounts?.[questionNumbers(block.range).indexOf(settingsQuestion)] ?? 1 }, (_, index) => index + 1)).map((slot, index) => {
+          {(block.answerSlotNumbers?.[questionNumbers(block.range).indexOf(settingsQuestion)]?.length ? block.answerSlotNumbers[questionNumbers(block.range).indexOf(settingsQuestion)] : Array.from({ length: Math.max(1, block.answerSlotCounts?.[questionNumbers(block.range).indexOf(settingsQuestion)] ?? 1) }, (_, index) => index + 1)).map((slot, index) => {
             const slotKey = `${settingsQuestion}.${slot}`
             return <div className="block-settings-row" key={slotKey}>
               <span>第{index + 1}空</span>

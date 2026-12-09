@@ -1382,6 +1382,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               batchSelectionMode={canvasBatchMode}
               questionStructure={structureBlock && structureDraft ? {
                 draft: structureDraft,
+                onSetBlankScore: (number, blankIndex, score, subIndex) => handleQuestionAction(structureBlock.id, number, subIndex === undefined ? 'slot-score' : `comprehensive-blank-score:${blankIndex}`, score, subIndex ?? blankIndex),
                 workspaceSelection: canvasBatchMode || canvasQuestionSelection.length > 1 ? canvasQuestionSelection.map((number) => ({ number })) : undefined,
                 onWorkspaceSelectionChange: canvasBatchMode || canvasQuestionSelection.length > 1 ? (selection) => setCanvasQuestionSelection(selection.map((item) => item.number)) : undefined,
                 onBatchModeChange: setCanvasBatchMode,

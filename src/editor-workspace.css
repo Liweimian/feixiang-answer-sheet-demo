@@ -1623,3 +1623,76 @@
   .stage-editor .paper-stack .answer-rich-editor.style-blank.is-editing [data-answer-preset] { background: transparent !important; box-shadow: none !important; outline: 0 !important; }
   .stage-editor .paper-stack .short-answer-slot-row[data-question-row]::before { display: none !important; }
 }
+
+/* Keep fill scoring attached to its toolbar at the same compact width. */
+.question-structure-tools.is-compact:has(.is-fill-score-settings, .question-answer-menu) {
+  min-width: 252px;
+  border-radius: 9px 9px 0 0;
+  box-sizing: border-box;
+}
+.question-structure-tools:has(.is-fill-score-settings) .question-structure-toolbar-head {
+  padding-bottom: 7px;
+  border-bottom: 1px solid #eeebf7;
+}
+.question-structure-tools .question-fill-settings-anchor > .question-fill-settings-menu.is-fill-score-settings {
+  top: 100%;
+  left: -1px;
+  width: calc(100% + 2px);
+  min-width: 0;
+  max-height: min(360px, 55vh);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  box-shadow: 0 9px 16px #30255b18;
+}
+.question-structure-tools .is-fill-score-settings .question-blank-score-row { justify-content: flex-start; }
+
+.question-structure-tools .question-answer-menu {
+  top: 100%;
+  left: -1px;
+  width: calc(100% + 2px);
+  min-width: 0;
+  max-height: min(360px, 55vh);
+  padding: 10px 14px 12px;
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  overflow-x: hidden;
+}
+.question-structure-tools .question-answer-menu > label {
+  display: grid;
+  grid-template-columns: max-content 96px 40px 14px;
+  gap: 6px;
+  min-width: 0;
+}
+.question-structure-tools .question-answer-menu > label > select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.question-structure-tools .question-answer-menu > label > input[type='number'] {
+  width: 40px;
+  min-width: 0;
+}
+.question-structure-tools .question-answer-menu-actions {
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+/* Keep quantity inputs usable even beside the compact answer-style selector. */
+.question-answer-controls { flex-wrap: nowrap; }
+.question-answer-controls .mc-input-number-group-wrapper {
+  flex: 0 0 110px;
+  width: 110px;
+  min-width: 110px;
+}
+.question-answer-controls .mc-input-number { min-width: 56px; }
+.question-answer-controls .mc-input-number-input { min-width: 30px; }
+
+/* Match the toolbar to the expanded single-question answer settings. */
+.answer-block:has(> .question-answer-popover) > .question-structure-tools.is-compact,
+.answer-block:has(> .question-answer-popover) > .question-hover-tools {
+  min-width: 310px;
+  box-sizing: border-box;
+}

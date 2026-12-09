@@ -11,6 +11,7 @@ export interface QuestionStructurePanelProps {
   focusedQuestion?: GroupQuestionSelection
   onSetSelectedScores?: (selection: GroupQuestionSelection[], score: number) => void
   onSetSelectedOptionCounts?: (selection: GroupQuestionSelection[], optionCount: number) => void
+  onSetBlankScore?: (number: number, blankIndex: number, score: number, subIndex?: number) => void
   onApplyBatch: (patch: QuestionBatchPatch) => void
   onUpdateGroupQuestion: (target: GroupQuestionSelection, patch: QuestionItemPatch) => void
   onAddGroupSubparts: (numbers: number[], count: number) => boolean
@@ -117,7 +118,7 @@ function QuestionBatchSettings({ draft, onApplyBatch }: Pick<QuestionStructurePa
   </section>
 }
 
-function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQuestion, onAddGroupSubparts, onDeleteGroupQuestionSelection, onAddGroupQuestion, onLocateQuestion, subject, onUpdateSubquestionType, onApplyBatch, hideHeading, workspaceSelection, onWorkspaceSelectionChange, onSetSelectedScores, onSetSelectedOptionCounts, onBatchModeChange }: QuestionStructurePanelProps) {
+function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQuestion, onAddGroupSubparts, onDeleteGroupQuestionSelection, onAddGroupQuestion, onLocateQuestion, subject, onUpdateSubquestionType, onApplyBatch, hideHeading, workspaceSelection, onWorkspaceSelectionChange, onSetSelectedScores, onSetSelectedOptionCounts, onSetBlankScore, onBatchModeChange }: QuestionStructurePanelProps) {
   const structureLocked = useStructureLock()
   const [scoreValue, setScoreValue] = useState('')
   const [optionValue, setOptionValue] = useState('')
@@ -326,6 +327,12 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
                   onCommit={(value) => onUpdateGroupQuestion(target, { score: value })} />
               </span>
             </div>
+            {onSetBlankScore && !hasChildren && blanks > 1 && (draft.type === 'fill' || partType === 'fill') && <div className="question-blank-score-list" role="group" aria-label={`${label}逐空分值`}>
+              {Array.from({ length: blanks }, (_, blankIndex) => <label className="question-blank-score-row" key={blankIndex}>
+                <span>空{blankIndex + 1}</span>
+                <InlineQuestionNumber label={`${label}第${blankIndex + 1}空分值`} value={blankScores?.[blankIndex] ?? score / blanks} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(value) => onSetBlankScore(item.number, blankIndex, value, subIndex)} />
+              </label>)}
+            </div>}
             {!workspaceBatchMode && <div className="solution-row-actions">
               {!isChild && <button type="button" className="solution-row-add" aria-label={`为${label}添加小题`} title="添加小题"
                 disabled={item.subquestionCount >= 20} onClick={() => {
