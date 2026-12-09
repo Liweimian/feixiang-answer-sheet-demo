@@ -224,7 +224,6 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const studioRef = useRef<HTMLDivElement>(null)
   const [reviewMode, setReviewMode] = useState(() => new URLSearchParams(window.location.search).get('mode') === 'review')
   const [reviewSelection, setReviewSelection] = useState<ReviewSelection>()
-  const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false)
   const [reviewTargetFound, setReviewTargetFound] = useState(true)
   const downloadingRef = useRef(false)
   const [downloading, setDownloading] = useState(false)
@@ -1321,7 +1320,6 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               reviewMode={reviewMode}
               onToggleReview={() => {
                 setReviewSelection(undefined)
-                setReviewSettingsOpen(false)
                 setReviewTargetFound(true)
                 if (reviewMode) {
                   const url = new URL(window.location.href)
@@ -1364,8 +1362,6 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
         <EditorWorkbench
               document={document}
               reviewSidebar={reviewMode && <ReviewSidebar selected={reviewSelection} targetFound={reviewTargetFound} onLocate={(id) => setReviewSelection({ id, source: 'document' })} />}
-              reviewSettingsOpen={reviewSettingsOpen}
-              onReviewSidebarChange={setReviewSettingsOpen}
               rulePacks={rulePacks}
               rulePack={rulePack}
               activePage={activePage}
@@ -1473,7 +1469,6 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       </div>
       {reviewMode && !previewOpen && <ReviewAnnotations studioRef={studioRef} selected={reviewSelection} onLocateResult={setReviewTargetFound} onSelect={(id) => {
         setReviewSelection({ id, source: 'page' })
-        setReviewSettingsOpen(false)
         setReviewTargetFound(true)
       }} />}
 

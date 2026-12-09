@@ -128,7 +128,7 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
   }
 
   return (
-    <aside className="answer-sheet-config" data-sec="4">
+    <aside className="answer-sheet-config" data-sec="4" data-review-anchor="8">
       <div className="config-panel-head">
         <div><strong>题目与分值</strong></div>
         {props.questionStructure && <button type="button" className="config-group-overview-action" onClick={() => {

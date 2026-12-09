@@ -20,44 +20,19 @@
   color: var(--editor-accent);
 }
 .stage-editor .editor-title-row:has(.studio-review-toggle[aria-expanded='true']) { gap: clamp(4px, 1vw, 16px); }
-.stage-editor .editor-workbench-wrap.with-review-sidebar { --editor-inspector-width: clamp(302px, 28vw, 410px); grid-template-columns: minmax(0, 1fr) var(--editor-inspector-width); }
-.stage-editor .editor-workbench-wrap.with-review-sidebar > .editor-workbench > .answer-sheet-config { display: none; }
-.stage-editor .editor-workbench-wrap.with-review-settings > .editor-workbench > .answer-sheet-config { display: grid; grid-row: 2; }
-.review-sidebar-switch, .review-sidebar-content {
-  grid-column: 2;
+/* Review documentation has its own column beside the product inspector. */
+.stage-editor .editor-workbench-wrap.with-review-sidebar {
+  grid-template-columns: minmax(0, 1fr) 290px clamp(300px, 25vw, 380px);
+}
+.review-sidebar-content {
+  grid-column: 3;
+  grid-row: 1 / span 2;
   min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--editor-divider);
+  overflow: hidden;
+  border-left: 3px solid #ded8f0;
   background: var(--editor-sidebar);
 }
-.review-sidebar-switch {
-  z-index: 1;
-  grid-row: 1;
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--editor-divider);
-}
-.review-sidebar-switch > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--editor-secondary);
-  font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.review-sidebar-switch > button:is(:hover, [aria-pressed='true']) { color: var(--editor-accent); }
-.review-sidebar-switch > button[aria-pressed='true'] { border-bottom-color: var(--editor-accent); font-weight: 650; }
-.review-sidebar-content { grid-row: 2; overflow: hidden; }
-.review-sidebar-content[hidden] { display: none; }
 
 .answer-sheet-review-document { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--editor-ink); }
 .review-document-header { flex: none; padding: 16px; border-bottom: 1px solid var(--editor-divider); }
@@ -109,11 +84,11 @@
   box-shadow: 0 1px 5px #29215038; cursor: pointer; pointer-events: auto;
 }
 .review-page-marker:is(:hover, [aria-current='location']) { background: #3d2c99; box-shadow: 0 0 0 2px #bfb2f2; }
-.review-page-marker:focus-visible, .answer-sheet-review-document :is(button, select, textarea):focus-visible, .review-sidebar-switch button:focus-visible { outline: 2px solid #5949bb; outline-offset: 2px; }
+.review-page-marker:focus-visible, .answer-sheet-review-document :is(button, select, textarea):focus-visible { outline: 2px solid #5949bb; outline-offset: 2px; }
 .review-region-outline { position: absolute; border: 2px solid #7561d5; border-radius: 5px; background: #9276f112; }
 
 @media (max-width: 900px) {
-  .stage-editor .editor-workbench-wrap.with-review-sidebar { --editor-inspector-width: clamp(225px, 35vw, 312px); }
+  .stage-editor .editor-workbench-wrap.with-review-sidebar { grid-template-columns: minmax(260px, 1fr) 260px 300px; }
   .stage-editor:has(.with-review-sidebar) .ai-editor-layout.has-question-library { grid-template-columns: 154px minmax(0, 1fr); }
 }
 @media print {
