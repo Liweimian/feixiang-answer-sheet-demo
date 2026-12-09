@@ -1722,3 +1722,6 @@
   min-width: 0;
   box-sizing: border-box;
 }
+
+.record-more-menu > button.record-delete-action { color: #b83952; }
+.record-more-menu > button.record-delete-action:hover { background: #fceef1; }

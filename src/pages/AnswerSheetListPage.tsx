@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { MetisButton, MetisDialog, MetisInput, MetisMessage, MetisSelect } from '@yuanfudao/metis-web-component'
-import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Clock3, Copy, Download, Edit3, Eye, FileCheck2, FilePlus2, Files, FileText, Link2, ListChecks, MoreHorizontal, Search, Upload } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Clock3, Copy, Download, Eye, FileCheck2, FilePlus2, Files, FileText, Link2, ListChecks, MoreHorizontal, Search, Trash2, Upload } from 'lucide-react'
 import { answerSheetTemplates, instantiateTemplate } from '../data/answerSheetTemplates'
 import type { AnswerBlock, AnswerSheetDocument } from '../features/answer-sheet/types'
 import { isAnswerableBlock } from '../features/answer-sheet/types'
@@ -353,14 +353,14 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
         const totalScore = document.blocks.reduce((sum, block) => sum + (block.score ?? 0), 0)
         const scoreLabel = Number(totalScore.toFixed(2)).toString()
         const paperLabel = `${document.settings.paperSize} ${document.settings.printSide === 'double' ? '双面' : '单面'}`
-        return <article className="card-list-row" key={record.id} role="link" tabIndex={0} aria-label={`编辑${record.name}`} onClick={() => openRecord(record)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openRecord(record) } }}>
+        return <article className="card-list-row" key={record.id} role="link" tabIndex={0} aria-label={`预览${record.name}`} onClick={() => openRecord(record)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openRecord(record) } }}>
           <div className="record-main">
             <div className="record-name"><span className="record-subject" title="学科"><BookOpen size={14} />{record.subject}</span><strong>{record.name}</strong></div>
             <div className="record-summary"><span>共 {questionCount} 题</span><span>共 {scoreLabel} 分</span><span>{paperLabel}</span></div>
           </div>
           <time className="record-updated" title="更新时间"><Clock3 size={14} />{record.updatedAt}</time>
           <div className="record-actions" onClick={(event) => event.stopPropagation()}>
-            <MetisButton className="card-action-button" type="borderless" size="s" icon={<Edit3 size={14} />} onClick={() => openRecord(record)}>编辑</MetisButton>
+            <MetisButton className="card-action-button" type="borderless" size="s" icon={<Eye size={14} />} onClick={() => openRecord(record)}>预览</MetisButton>
             <MetisButton className="card-action-button" type="borderless" size="s" icon={<Download size={14} />} onClick={() => MetisMessage.info('演示：下载最新版 PDF')}>下载</MetisButton>
             <MetisButton className="card-action-button" type="borderless" size="s" icon={<Copy size={14} />} onClick={() => { setItems((current) => [{ ...record, id: `${record.id}-copy-${Date.now()}`, name: `${record.name}（副本）`, updatedAt: '刚刚', status: 'draft', sourceFile: undefined }, ...current]); MetisMessage.success(`已复制“${record.name}”`) }}>复制</MetisButton>
             <details className="record-more" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false }}>
@@ -369,6 +369,16 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
                 {fileForRecord(record) ? <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setSourceFile(fileForRecord(record)) }}><Eye size={15} />查看原卷</button>
                   : <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); associateRecordIdRef.current = record.id; associateInputRef.current?.click() }}><Link2 size={15} />关联原卷</button>}
                 <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setAnswerRecord(record) }}><ListChecks size={15} />设置答案</button>
+                <button type="button" className="record-delete-action" onClick={(event) => {
+                  event.currentTarget.closest('details')?.removeAttribute('open')
+                  setItems((current) => current.filter((item) => item.id !== record.id))
+                  setLocalDocuments((current) => {
+                    const next = { ...current }
+                    delete next[record.id]
+                    return next
+                  })
+                  MetisMessage.success(`已删除“${record.name}”`)
+                }}><Trash2 size={15} />删除</button>
               </div>
             </details>
           </div>
