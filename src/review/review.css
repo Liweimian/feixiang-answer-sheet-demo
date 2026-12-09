@@ -1,37 +1,38 @@
-.stage-editor .editor-toolbar .studio-review-toggle {
+.studio-review-toggle {
+  position: fixed;
+  touch-action: none;
+  user-select: none;
+  z-index: 110;
   display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--editor-divider);
-  border-radius: 7px;
+  gap: 7px;
+  height: 40px;
+  padding: 0 15px;
+  border: 1px solid #d9d2f2;
+  border-radius: 20px;
   background: #fff;
-  color: var(--editor-secondary);
+  color: #5146b0;
+  box-shadow: 0 4px 18px #30255b26;
   font: inherit;
   font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
+  cursor: grab;
 }
-.stage-editor .editor-toolbar .studio-review-toggle:is(:hover, [aria-expanded='true']) {
-  border-color: #d9d2f2;
-  background: var(--editor-accent-soft);
-  color: var(--editor-accent);
-}
-.stage-editor .editor-title-row:has(.studio-review-toggle[aria-expanded='true']) { gap: clamp(4px, 1vw, 16px); }
-/* Review documentation has its own column beside the product inspector. */
-.stage-editor .editor-workbench-wrap.with-review-sidebar {
-  grid-template-columns: minmax(0, 1fr) 290px clamp(300px, 25vw, 380px);
-}
+.studio-review-toggle:is(:hover, [aria-expanded='true']) { background: #eeedfa; border-color: #b6a9ee; }
+/* Review documentation floats independently above the editor. */
 .review-sidebar-content {
-  grid-column: 3;
-  grid-row: 1 / span 2;
+  position: fixed;
+  z-index: 108;
+  top: 108px;
+  right: 20px;
+  width: min(380px, calc(100vw - 32px));
+  height: min(720px, calc(100dvh - 128px));
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-left: 3px solid #ded8f0;
-  background: var(--editor-sidebar);
+  border: 1px solid #ded8f0;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px #30255b30;
+  background: var(--editor-sidebar, #fff);
 }
 
 .answer-sheet-review-document { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--editor-ink); }
@@ -87,10 +88,6 @@
 .review-page-marker:focus-visible, .answer-sheet-review-document :is(button, select, textarea):focus-visible { outline: 2px solid #5949bb; outline-offset: 2px; }
 .review-region-outline { position: absolute; border: 2px solid #7561d5; border-radius: 5px; background: #9276f112; }
 
-@media (max-width: 900px) {
-  .stage-editor .editor-workbench-wrap.with-review-sidebar { grid-template-columns: minmax(260px, 1fr) 260px 300px; }
-  .stage-editor:has(.with-review-sidebar) .ai-editor-layout.has-question-library { grid-template-columns: 154px minmax(0, 1fr); }
-}
 @media print {
   .answer-sheet-review-annotations, .review-sidebar-switch, .review-sidebar-content, .studio-review-toggle { display: none !important; }
 }

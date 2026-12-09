@@ -13,14 +13,14 @@ const targets: Record<string, { selector: string; edge?: 'right' }> = {
   '8': { selector: '[data-review-anchor="8"]', edge: 'right' },
   '9': { selector: '[data-review-anchor="9"]' },
   '10': { selector: '[data-review-anchor="10"]' },
-  '11': { selector: '[data-review-anchor="11"]', edge: 'right' },
+  '11': { selector: '.studio-review-toggle', edge: 'right' },
 }
 
 type Bounds = { left: number; top: number; right: number; bottom: number }
 type Annotation = { id: string; title: string; x: number; y: number; box: Bounds }
 
 function readTarget(root: HTMLElement, id: string, inView: boolean) {
-  const matches = root.querySelectorAll<HTMLElement>(targets[id].selector)
+  const matches = (id === '11' ? document : root).querySelectorAll<HTMLElement>(targets[id].selector)
   const elements = id === '5' && !matches.length ? root.querySelectorAll<HTMLElement>('.paper-stack .paper-blocks') : matches
   let fallback: { element: HTMLElement; bounds: DOMRect; box: Bounds } | undefined
   for (const element of elements) {

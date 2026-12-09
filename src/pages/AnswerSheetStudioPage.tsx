@@ -1,3 +1,4 @@
+import { ReviewToggle } from '../review/ReviewToggle'
 import { createLibraryDraft } from '../features/answer-sheet/libraryDraft'
 import { QuestionTypeLibrary } from '../components/QuestionTypeLibrary'
 import { StructureLockContext, questionOptionsSignature, questionStructureSignature } from '../features/answer-sheet/structureLock'
@@ -1317,19 +1318,6 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
         <EditorToolbar
               paper={paper}
               backLabel={backLabel}
-              reviewMode={reviewMode}
-              onToggleReview={() => {
-                setReviewSelection(undefined)
-                setReviewTargetFound(true)
-                if (reviewMode) {
-                  const url = new URL(window.location.href)
-                  if (url.searchParams.get('mode') === 'review') {
-                    url.searchParams.delete('mode')
-                    window.history.replaceState(window.history.state, '', url)
-                  }
-                }
-                setReviewMode(!reviewMode)
-              }}
               draftVersion={draftVersion}
               publishedVersion={published?.version}
               saving={saving}
@@ -1467,6 +1455,18 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
           onClose={() => setOriginalPaperOpen(false)}
         />}
       </div>
+      {!previewOpen && <ReviewToggle open={reviewMode} onToggle={() => {
+                setReviewSelection(undefined)
+                setReviewTargetFound(true)
+                if (reviewMode) {
+                  const url = new URL(window.location.href)
+                  if (url.searchParams.get('mode') === 'review') {
+                    url.searchParams.delete('mode')
+                    window.history.replaceState(window.history.state, '', url)
+                  }
+                }
+                setReviewMode(!reviewMode)
+              }} /> }
       {reviewMode && !previewOpen && <ReviewAnnotations studioRef={studioRef} selected={reviewSelection} onLocateResult={setReviewTargetFound} onSelect={(id) => {
         setReviewSelection({ id, source: 'page' })
         setReviewTargetFound(true)

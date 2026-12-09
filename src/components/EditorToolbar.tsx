@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MetisButton } from '@yuanfudao/metis-web-component'
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Link2, ListChecks, ListOrdered, Save } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, Link2, ListChecks, Save } from 'lucide-react'
 import type { ExamPaper } from '../features/answer-sheet/types'
 
 interface EditorToolbarProps {
@@ -29,8 +29,6 @@ interface EditorToolbarProps {
   onUploadedOriginal?: () => void
   onLinkOriginal?: () => void
   onStageSubjectChange: (stage: string, subject: string) => void
-  reviewMode: boolean
-  onToggleReview: () => void
 }
 
 export function EditorToolbar(props: EditorToolbarProps) {
@@ -69,10 +67,6 @@ export function EditorToolbar(props: EditorToolbarProps) {
         {props.fromPaper && <MetisButton data-review-anchor="9" type={props.originalPaperOpen ? 'primary' : 'bordered'} icon={<Eye size={16} />} onClick={props.onOriginalPaper}>查看原卷</MetisButton>}
         <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>
         <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>
-        <button type="button" className="studio-review-toggle print-hidden" data-review-anchor="11" aria-expanded={props.reviewMode} aria-controls={props.reviewMode ? 'answer-sheet-review-sidebar' : undefined} onClick={props.onToggleReview}>
-          {props.reviewMode ? <EyeOff size={16} /> : <ListOrdered size={16} />}
-          {props.reviewMode ? '隐藏标注' : '显示标注'}
-        </button>
       </div>
     </section>
   )
