@@ -1927,6 +1927,12 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                   />
                 </span>)}
                 {fillSubquestion && blanks > 1 && <><span className="question-fill-total-score">共 {score} 分</span><label className="question-uniform-blank-score">统一每空 <InlineQuestionNumber value={structureItem?.subquestionBlankScores?.[index]?.every((value) => value === structureItem.subquestionBlankScores?.[index]?.[0]) ? structureItem.subquestionBlankScores[index][0] : undefined} label={`${rowLabel}统一每空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(value) => onQuestionAction(structureTarget, 'blank-score', value, index)} /></label><button type="button" className="question-fill-expand" aria-expanded={fillSubExpanded} aria-label={`${fillSubExpanded ? '收起' : '展开'}${rowLabel}逐空分值`} onClick={() => setCollapsedFillSubquestions((current) => current.includes(fillSubKey) ? current.filter((key) => key !== fillSubKey) : [...current, fillSubKey])}><ChevronDown size={14} /></button></>}
+                {fillSubquestion && blanks > 1 && <button type="button" className="question-structure-add question-option-action" aria-label={`${rowLabel}修改各空序号`} title="修改序号" data-tooltip="修改各空序号" onClick={() => {
+                  setHoveredPreset(null)
+                  setHoveredQuestion({ number: structureTarget, subIndex: index ?? null })
+                  if (questionSelection?.expandDetails) onQuestionAction(undefined, 'collapse-details')
+                  openInlineNumberSettings(structureTarget, index)
+                }}><ListOrdered size={16} /></button>}
               </div>
               {!structureLocked && index !== undefined && !hasMultipleFillSlots && <button type="button" className="question-structure-row-delete"
                 disabled={subquestionCount <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)}
