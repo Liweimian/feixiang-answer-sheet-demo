@@ -254,7 +254,7 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
 
               {selected.kind === 'objective' && (
                 <div className="config-grid-two">
-                  <Field label="选项数量"><MetisSelect value={selected.optionCount ?? 4} options={[{ value: 2, label: '√ / ×' }, { value: 4, label: 'A–D' }, { value: 5, label: 'A–E' }]} onChange={(value) => props.onUpdateBlock({ optionCount: Number(value) as 2 | 4 | 5 })} /></Field>
+                  <Field label="选项数量"><span>{selected.objectiveMode === 'judge' ? 2 : selected.optionCount ?? 4} 个选项</span></Field>
                 </div>
               )}
             </div>

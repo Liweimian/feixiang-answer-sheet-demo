@@ -1,6 +1,6 @@
 import { createLibraryDraft } from '../features/answer-sheet/libraryDraft'
 import { QuestionTypeLibrary } from '../components/QuestionTypeLibrary'
-import { StructureLockContext, questionStructureSignature } from '../features/answer-sheet/structureLock'
+import { StructureLockContext, questionOptionsSignature, questionStructureSignature } from '../features/answer-sheet/structureLock'
 import { refreshBlankAnswerHtml } from '../components/AnswerBlockView'
 import { reflowEditedAnswerBlocks } from '../features/answer-sheet/pageLayout'
 import { canEditQuestionGroup, editableQuestionGroup, appendSubquestion, appendQuestionOption, removeQuestionOption, appendQuestionBlank, applyQuestionBatch, updateQuestionItem, removeQuestionSubpart, removeQuestionItem, appendGroupQuestion, addGroupQuestionSubparts, deleteGroupQuestionSelection, setGroupSubquestionType, distributeHalfPointScore } from '../features/answer-sheet/directQuestionEdit'
@@ -283,7 +283,11 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   const commitDocument = (nextDocument: AnswerSheetDocument) => {
     if (fromPaper && questionStructureSignature(nextDocument) !== questionStructureSignature(documentRef.current)) {
       MetisMessage.info('试卷已确定题目及小题数量，不能新增或删除')
-      return
+      return false
+    }
+    if (fromPaper && nextDocument.blocks !== documentRef.current.blocks && questionOptionsSignature(nextDocument) !== questionOptionsSignature(documentRef.current)) {
+      MetisMessage.info('试卷已确定选项，答题卡可调整分值')
+      return false
     }
     const version = ensureNextDraft()
     setHistory((items) => [...items.slice(-9), documentRef.current])
@@ -292,6 +296,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
     setDocument(nextDocument)
     syncSelection(nextDocument)
     scheduleSave(nextDocument, version)
+    return true
   }
 
   const commitBlocks = (nextBlocks: AnswerBlock[]) => {
@@ -620,7 +625,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       nextBlocks = reflowEditedAnswerBlocks(nextBlocks, mixedParent?.page ?? current.page, settings.frontColumns, capacity)
     }
     const nextDocument = { ...document, blocks: nextBlocks, pageCount: Math.max(document.pageCount, ...nextBlocks.map((block) => block.page)), paper: { ...paper, score: totalQuestionScore(nextBlocks) } }
-    commitDocument(nextDocument)
+    if (!commitDocument(nextDocument)) return false
     if (solutionBatch && !draft.items.length) setQuestionGroupBatchResult({ id: current.id, after: nextDocument, removedCount: previous.items.length })
     if (!draft.items.length) setSelectedBlockId(mixedParent && nextBlocks.some((block) => block.id === mixedParent.id) ? mixedParent.id : '')
     if (deletedNumber !== undefined) {
@@ -699,7 +704,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       ?? blocks.find((block) => block.id === id)
     const parent = blocks.find((block) => block.mixedGroup && block.mergedParts?.some((part) => part.id === id))
     if (!current || !canEditQuestionGroup(current)) return
-    if (fromPaper && ['insert-after', 'delete', 'delete-subquestion', 'add-subquestion'].includes(action)) return
+    if (fromPaper && (['insert-after', 'delete', 'delete-subquestion', 'add-subquestion', 'add-option', 'remove-option', 'option-count'].includes(action) || action.startsWith('subquestion-type:'))) return
     if (action === 'clear') {
       setStructure({ id })
       setCanvasQuestionSelection([])
@@ -1414,9 +1419,9 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
                   label?.animate([{ backgroundColor: '#d8cffb' }, { backgroundColor: 'transparent' }], { duration: 1500 })
                 },
                 subject: paper.subject,
-                onUpdateSubquestionType: (selection, type) => applyStructure(
-                  structureBlock, setGroupSubquestionType(structureDraft, selection, type), structureDraft, undefined, undefined, undefined, true,
-                ),
+                onUpdateSubquestionType: (selection, type) => {
+                  if (!fromPaper) applyStructure(structureBlock, setGroupSubquestionType(structureDraft, selection, type), structureDraft, undefined, undefined, undefined, true)
+                },
               } : undefined}
               onQuestionAction={handleQuestionAction}
               onBatchAddQuestionGroups={() => setBatchGroupOpen(true)}

@@ -55,6 +55,7 @@ function sharedValue(values: number[]) {
 }
 
 function QuestionBatchSettings({ draft, onApplyBatch }: Pick<QuestionStructurePanelProps, 'draft' | 'onApplyBatch'>) {
+  const structureLocked = useStructureLock()
   const [changes, setChanges] = useState<QuestionBatchPatch>({})
   const original: QuestionBatchPatch = {
     score: sharedValue(draft.items.map((item) => item.score)),
@@ -99,7 +100,7 @@ function QuestionBatchSettings({ draft, onApplyBatch }: Pick<QuestionStructurePa
     <div className="question-batch-inline-rows">
       {([
         { field: 'score', label: '每题分值', unit: '分', min: 0, max: 300, step: 0.5 } as const,
-        ...(isChoice(draft.type) ? [{ field: 'optionCount', label: '每题选项数', unit: '个选项', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 } as const] : []),
+        ...(!structureLocked && isChoice(draft.type) ? [{ field: 'optionCount', label: '每题选项数', unit: '个选项', min: MIN_CHOICE_OPTIONS, max: MAX_CHOICE_OPTIONS, step: 1 } as const] : []),
         ...(draft.type === 'multiple' ? [{ field: 'partialScore', label: '少选得分', unit: '分', min: 0, max: 300, step: 0.5 } as const] : []),
         ...(draft.type === 'fill' ? [
           { field: 'blankCount', label: '每题空数', unit: '个空', min: 1, max: 12, step: 1 } as const,
@@ -144,14 +145,15 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
   const [rowToDelete, setRowToDelete] = useState<GroupQuestionSelection>()
   const [addQuantity, setAddQuantity] = useState('')
   const targets = selected.filter(({ number, subIndex }) => draft.items.some((item) => item.number === number && (subIndex === undefined || subIndex < item.subquestionCount)))
-  const canSetBatchType = draft.type === 'comprehensive' && targets.some(({ number, subIndex }) =>
+  const canEditOptions = !structureLocked && isChoice(draft.type)
+  const canSetBatchType = !structureLocked && draft.type === 'comprehensive' && targets.some(({ number, subIndex }) =>
     subIndex !== undefined || draft.items.some((item) => item.number === number && item.subquestionCount > 0))
   const count = targets.length
   const commonSelectedScore = sharedValue(targets.map(({ number, subIndex }) => {
     const item = draft.items.find((entry) => entry.number === number)
     return subIndex === undefined ? item?.score ?? 0 : item?.subquestionScores?.[subIndex] ?? 0
   }))
-  const commonSelectedOptionCount = isChoice(draft.type) ? sharedValue(targets.map(({ number, subIndex }) => {
+  const commonSelectedOptionCount = canEditOptions ? sharedValue(targets.map(({ number, subIndex }) => {
     const item = draft.items.find((entry) => entry.number === number)
     return subIndex === undefined ? item?.optionCount ?? 4 : item?.subquestionOptionCounts?.[subIndex] ?? item?.optionCount ?? 4
   })) : undefined
@@ -213,7 +215,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
 
   const commitSelectedOptionCount = (input: string) => {
     const optionCount = Number(input)
-    if (!count || !Number.isInteger(optionCount) || optionCount < MIN_CHOICE_OPTIONS || optionCount > MAX_CHOICE_OPTIONS) return
+    if (!canEditOptions || !count || !Number.isInteger(optionCount) || optionCount < MIN_CHOICE_OPTIONS || optionCount > MAX_CHOICE_OPTIONS) return
     if (onSetSelectedOptionCounts) onSetSelectedOptionCounts(targets, optionCount)
     else targets.forEach((target) => onUpdateGroupQuestion(target, { optionCount }))
     setOptionValue('')
@@ -247,7 +249,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
       }}>{workspaceBatchMode ? '全选本组' : '全选'}</MetisCheckbox>
       <div className="solution-selection-tools" aria-label="所选题目操作">
         <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={0} max={300} step={0.5} disabled={!count} value={scoreValue} placeholder={commonSelectedScore === undefined ? 'N' : String(commonSelectedScore)} aria-label="所选题目每题分值" title="输入分值，按回车或点击空白处应用" onChange={(event) => setScoreValue(event.currentTarget.value)} onBlur={(event) => commitSelectedScore(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setScoreValue(''); event.currentTarget.blur() } }} /> 分</label>
-        {isChoice(draft.type) && <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} disabled={!count} value={optionValue} placeholder={commonSelectedOptionCount === undefined ? 'N' : String(commonSelectedOptionCount)} aria-label="所选题目每题选项数" title="输入选项数，按回车或点击空白处应用" onChange={(event) => setOptionValue(event.currentTarget.value)} onBlur={(event) => commitSelectedOptionCount(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setOptionValue(''); event.currentTarget.blur() } }} /> 个选项</label>}
+        {canEditOptions && <label className={`solution-inline-score ${count ? '' : 'is-disabled'}`}>每题 <input type="number" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} disabled={!count} value={optionValue} placeholder={commonSelectedOptionCount === undefined ? 'N' : String(commonSelectedOptionCount)} aria-label="所选题目每题选项数" title="输入选项数，按回车或点击空白处应用" onChange={(event) => setOptionValue(event.currentTarget.value)} onBlur={(event) => commitSelectedOptionCount(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setOptionValue(''); event.currentTarget.blur() } }} /> 个选项</label>}
         {!structureLocked && <label className={`solution-inline-score solution-inline-subparts ${count && addLimit >= 1 ? '' : 'is-disabled'}`}>每题 <input type="number" min={1} max={addLimit} step={1} disabled={!count || addLimit < 1} value={addQuantity} placeholder="N" aria-label="所选题目每题增加的小题数量" title="输入数量，按回车或点击空白处添加" onChange={(event) => setAddQuantity(event.currentTarget.value)} onBlur={(event) => commitAddQuantity(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.currentTarget.value = ''; setAddQuantity(''); event.currentTarget.blur() } }} /> 个小题</label>}
         {canSetBatchType && <PartTypeSelect label="设置所选小题的题型" placeholder="设置题型" allowEssay={subject === '语文'} onChange={(type) => {
           close()
@@ -307,8 +309,8 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
                 </span>
               </>}
               {isChild && draft.type === 'comprehensive' && <span className="group-question-detail">
-                <PartTypeSelect label={`${label}题型`} placeholder="选择题型" value={partType} allowEssay={subject === '语文' || partType === 'essay'}
-                  onChange={(type) => onUpdateSubquestionType([target], type)} />，
+                {structureLocked ? partType && partTypeLabels[partType] : <PartTypeSelect label={`${label}题型`} placeholder="选择题型" value={partType} allowEssay={subject === '语文' || partType === 'essay'}
+                  onChange={(type) => onUpdateSubquestionType([target], type)} />}，
               </span>}
               {isChild && draft.type === 'comprehensive' && (partType === 'single' || partType === 'multiple') && <span className="group-question-detail">
                 <InlineQuestionNumber label={`${label}选项数`} value={options} unit="个选项" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1}
@@ -347,7 +349,7 @@ function QuestionGroupSelectionSettings({ draft, focusedQuestion, onUpdateGroupQ
       }}>新增一题</MetisButton>
     </div>}
     {batchMode && !workspaceBatchMode && (isChoice(draft.type) || draft.type === 'fill') && <details className="question-type-batch">
-      <summary>批量设置{draft.type === 'fill' ? '空数与分值' : '选项'}</summary>
+      <summary>批量设置{structureLocked ? '分值' : draft.type === 'fill' ? '空数与分值' : '选项'}</summary>
       <QuestionBatchSettings draft={draft} onApplyBatch={onApplyBatch} />
     </details>}
   </section>
