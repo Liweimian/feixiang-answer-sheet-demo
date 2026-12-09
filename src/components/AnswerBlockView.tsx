@@ -4,7 +4,7 @@ import { editableQuestionGroup, MAX_CHOICE_OPTIONS, MIN_CHOICE_OPTIONS } from '.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { MetisInput, MetisInputNumber, MetisSelect } from '@yuanfudao/metis-web-component'
 import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, Combine, GripVertical, Image, Italic, LockKeyhole, ListOrdered, MoreHorizontal, Network, Omega, Pencil, Plus, Redo2, Scissors, SlidersHorizontal, Sigma, Table2, Trash2, Underline, Undo2 } from 'lucide-react'
-import { isQuestionBlockKind, type AnswerBlock, type AnswerBlockKind, type ContentElement, type FillSlotSetting, type FillSlotStyle, type FloatingContentObject, type ObjectiveSortMode, type SubquestionNumberStyle } from '../features/answer-sheet/types'
+import { isQuestionBlockKind, type AnswerBlock, type AnswerBlockKind, type ContentElement, type FillSlotSetting, type FillSlotStyle, type FloatingContentObject, type ManualScoreStyle, type ObjectiveSortMode, type SlashScoreStyle, type SubquestionNumberStyle } from '../features/answer-sheet/types'
 import { formatQuestionRange, moduleTitleWithoutQuestionRange, questionNumbers } from '../features/answer-sheet/range'
 import { sourceParts } from '../features/answer-sheet/operations'
 
@@ -44,7 +44,7 @@ interface AnswerBlockViewProps {
   subjectiveLineHeight?: number
   showHeaderDivider?: boolean
   subjectiveManualGrading?: boolean
-  manualScoreStyle?: 'handwrite' | 'slash'
+  manualScoreStyle?: ManualScoreStyle
   allowHalfScore?: boolean
   embeddedPart?: boolean
   activeMixedPartSelection?: { id: string; number: number; subIndex?: number; expandDetails?: boolean }
@@ -366,13 +366,33 @@ export function refreshBlankAnswerHtml(previous: AnswerBlock, next: AnswerBlock,
   return template.innerHTML
 }
 
-function ManualScoreRail({ score, allowHalfScore = false, inline = false }: { score: number; allowHalfScore?: boolean; inline?: boolean }) {
+function ManualScoreRail({ score, mode, allowHalfScore = false, inline = false }: { score: number; mode: SlashScoreStyle; allowHalfScore?: boolean; inline?: boolean }) {
   const wholeMax = Math.floor(Math.max(0, score))
-  const highScore = wholeMax > 20
-  if (highScore) {
-    return <div className={`digit-score-rail ${inline ? 'inline-score-rail' : ''}`}><span>十位</span>{Array.from({ length: Math.floor(wholeMax / 10) + 1 }, (_, value) => <i key={`t${value}`}>{value}</i>)}<span>个位</span>{Array.from({ length: 10 }, (_, value) => <i key={`o${value}`}>{value}</i>)}{allowHalfScore && <i className="half-score">0.5</i>}</div>
+  const deduct = mode === 'slash-deduct'
+  const firstValue = deduct ? 1 : 0
+  const label = deduct ? '划线扣分' : '划线加分'
+  const inlineClass = inline ? ' inline-score-rail' : ''
+  const halfScore = allowHalfScore && (!deduct || score >= 0.5) && <i className="half-score">{deduct ? '−0.5' : '0.5'}</i>
+
+  if (deduct && wholeMax === 0 && !halfScore) return null
+
+  if (wholeMax > 20) {
+    return <div className={`digit-score-rail${inlineClass}`} role="group" aria-label={label}>
+      <span>{deduct ? '扣分十位' : '十位'}</span>
+      {Array.from({ length: Math.floor(wholeMax / 10) + 1 - firstValue }, (_, index) => <i key={`t${index}`}>{index + firstValue}</i>)}
+      <span>个位</span>
+      {Array.from({ length: 10 - firstValue }, (_, index) => <i key={`o${index}`}>{index + firstValue}</i>)}
+      {halfScore}
+    </div>
   }
-  return <div className={`slash-score-rail ${inline ? 'inline-score-rail' : ''}`}>{Array.from({ length: wholeMax + 1 }, (_, index) => wholeMax - index).map((value) => <i key={value}>{value}</i>)}{allowHalfScore && <i className="half-score">0.5</i>}</div>
+
+  return <div className={`slash-score-rail${inlineClass}`} role="group" aria-label={label}>
+    {Array.from({ length: wholeMax + 1 - firstValue }, (_, index) => {
+      const value = deduct ? index + firstValue : wholeMax - index
+      return <i key={value}>{deduct ? `−${value}` : value}</i>
+    })}
+    {halfScore}
+  </div>
 }
 
 function AnswerMarks({ block, onPrefixChange }: { block: AnswerBlock; onPrefixChange?: (number: number, value: string) => void }) {
@@ -432,7 +452,7 @@ function ShortAnswerContent({
   onSlotClick,
   onSlotSettingChange,
   showInlineHandwriteScore = false,
-  showInlineSlashScore = false,
+  inlineSlashScoreStyle,
   allowHalfScore = false,
   onPrefixChange,
 }: {
@@ -444,7 +464,7 @@ function ShortAnswerContent({
   onSlotClick?: (slotKey: string) => void
   onSlotSettingChange?: (slotKey: string, patch: Partial<FillSlotSetting>) => void
   showInlineHandwriteScore?: boolean
-  showInlineSlashScore?: boolean
+  inlineSlashScoreStyle?: SlashScoreStyle
   allowHalfScore?: boolean
   onPrefixChange?: (number: number, value: string) => void
 }) {
@@ -566,7 +586,10 @@ function ShortAnswerContent({
                       event.stopPropagation()
                       onSlotClick(slotKey)
                     } : undefined}
-                  ><em>{subIndex >= 0 ? <span data-question-number={no} data-subquestion-index={subIndex}>{slotLabels?.[slotIndex] || formatSubquestionNumber(subIndex + 1, numberStyle)}</span> : slotLabels?.[slotIndex] ?? ''}{slotCount > 1 ? item?.subquestionCount ? subIndex >= 0 ? <small className="question-unit-score">（{item.subquestionScores?.[subIndex] ?? 0}分）</small> : null : slotIndex === 0 ? <QuestionScore block={block} scoreKey={String(no)} /> : null : <QuestionScore block={block} scoreKey={slotKey} />}</em>{circleLabel && <span className="fill-slot-circle-number" aria-hidden="true">{circleLabel}</span>}<span className={`slot-response-cells ${wrappedLineCount > 1 ? 'wrapped-lines' : ''}`}>{Array.from({ length: style === 'lines' ? wrappedLineCount : cellCount }, (_, cellIndex) => <i key={cellIndex} />)}</span>{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${slotKey}题手写分数框`} />}{showInlineSlashScore && <ManualScoreRail score={Math.max(0, block.questionScores?.[slotKey] ?? (block.score ?? 0) / Math.max(1, scoreKeys(block).length))} allowHalfScore={allowHalfScore} inline />}{style === 'lines' && onSlotSettingChange ? <span className={`fill-slot-resize-handle ${resizingSlotKey === slotKey ? 'resizing' : ''}`} role="slider" aria-label={`调整第${no}题第${slotNumber}空长度`} aria-valuemin={28} aria-valuemax={900} aria-valuenow={Math.round(setting?.widthPercent ?? 100)} title="左右拖动调整当前空的长度" onPointerDown={(event) => beginSlotResize(event, slotKey, setting?.widthPercent ?? 100)}><i aria-hidden="true">◀▶</i></span> : null}</span>{activeSlotKey === slotKey && onSlotSettingChange ? <span className="inline-slot-editor" role="dialog" aria-label={`第${no}题第${slotNumber}空作答样式`} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                  ><em>{subIndex >= 0 ? <span data-question-number={no} data-subquestion-index={subIndex}>{slotLabels?.[slotIndex] || formatSubquestionNumber(subIndex + 1, numberStyle)}</span> : slotLabels?.[slotIndex] ?? ''}{slotCount > 1 ? item?.subquestionCount ? subIndex >= 0 ? <small className="question-unit-score">（{item.subquestionScores?.[subIndex] ?? 0}分）</small> : null : slotIndex === 0 ? <QuestionScore block={block} scoreKey={String(no)} /> : null : <QuestionScore block={block} scoreKey={slotKey} />}</em>{circleLabel && <span className="fill-slot-circle-number" aria-hidden="true">{circleLabel}</span>}<span className={`slot-response-cells ${wrappedLineCount > 1 ? 'wrapped-lines' : ''}`}>{Array.from({ length: style === 'lines' ? wrappedLineCount : cellCount }, (_, cellIndex) => <i key={cellIndex} />)}</span>{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${slotKey}题手写分数框`} />}{inlineSlashScoreStyle && <ManualScoreRail
+                    score={Math.max(0, block.questionScores?.[slotKey] ?? (block.score ?? 0) / Math.max(1, scoreKeys(block).length))}
+                    mode={inlineSlashScoreStyle} allowHalfScore={allowHalfScore} inline
+                  />}{style === 'lines' && onSlotSettingChange ? <span className={`fill-slot-resize-handle ${resizingSlotKey === slotKey ? 'resizing' : ''}`} role="slider" aria-label={`调整第${no}题第${slotNumber}空长度`} aria-valuemin={28} aria-valuemax={900} aria-valuenow={Math.round(setting?.widthPercent ?? 100)} title="左右拖动调整当前空的长度" onPointerDown={(event) => beginSlotResize(event, slotKey, setting?.widthPercent ?? 100)}><i aria-hidden="true">◀▶</i></span> : null}</span>{activeSlotKey === slotKey && onSlotSettingChange ? <span className="inline-slot-editor" role="dialog" aria-label={`第${no}题第${slotNumber}空作答样式`} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
                   <MetisSelect
                     size="small"
                     value={style}
@@ -675,14 +698,14 @@ function FloatingContentObjects({ objects = [], selectedId, locked, onSelect, on
   })}</div>
 }
 
-function ScoreBox({ block, enabled, style = 'handwrite', allowHalfScore = false }: { block: AnswerBlock; enabled?: boolean; style?: 'handwrite' | 'slash'; allowHalfScore?: boolean }) {
+function ScoreBox({ block, enabled, style = 'handwrite', allowHalfScore = false }: { block: AnswerBlock; enabled?: boolean; style?: ManualScoreStyle; allowHalfScore?: boolean }) {
   if (!enabled) return null
   const keys = scoreKeys(block)
   const fallback = (block.score ?? 0) / Math.max(1, keys.length)
   return <div className={`manual-score-list style-${style}`}>{keys.map((key) => {
     const score = Math.max(0, block.questionScores?.[key] ?? fallback)
     if (style === 'handwrite') return <div className="manual-score-item" key={key}><span className="handwrite-score-box" aria-label={`${key}题手写分数框`} /></div>
-    return <div className="manual-score-item" key={key}><ManualScoreRail score={score} allowHalfScore={allowHalfScore} /></div>
+    return <div className="manual-score-item" key={key}><ManualScoreRail score={score} mode={style} allowHalfScore={allowHalfScore} /></div>
   })}</div>
 }
 
@@ -1479,15 +1502,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
   const structureHasMore = showQuestionDetailRows || inlineFillScore && inlineFillCount > 1 || canChangeComprehensiveType || selectedMultipleQuestion
   const structureNeedsTotal = structureSubTarget === null && subquestionCount > 0 || inlineFillScore && inlineFillCount > 1
   const editableRows = subquestionCount || hasMultipleFillSlots ? Array.from({ length: subquestionCount || fillSlotCount }, (_, index) => index) : [undefined]
-  const [pendingRowDelete, setPendingRowDelete] = useState<{ number: number; count: number; before: AnswerBlock }>()
-  const [deletedRow, setDeletedRow] = useState<{ number: number; after: AnswerBlock }>()
-  useEffect(() => {
-    if (!pendingRowDelete || pendingRowDelete.before === block) return
-    if (structureTarget === pendingRowDelete.number && subquestionCount === pendingRowDelete.count - 1) {
-      setDeletedRow({ number: pendingRowDelete.number, after: block })
-    }
-    setPendingRowDelete(undefined)
-  }, [block, pendingRowDelete, structureTarget, subquestionCount])
+
 
   useLayoutEffect(() => {
     const root = blockRef.current
@@ -1773,17 +1788,29 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
             }
             else setInlineFillSettingsKey((current) => current === fillSettingsKey ? null : fillSettingsKey)
           }}>{structureNeedsTotal && '共'} <b>{structureSummaryScore}</b> 分 <ChevronDown size={13} /></button> : <span className="question-score-summary is-direct" onFocusCapture={closeQuestionMenus}><InlineQuestionNumber value={structureSummaryScore} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, inlineFillScore ? 'blank-score' : hasMultipleFillSlots ? 'slot-score' : 'score', score, structureSubTarget ?? undefined)} /></span>}
+          {!structureLocked && (inlineFillScore || isFillAnswerBlock && subquestionCount === 0) && <button type="button" className="question-structure-add question-option-action insert-blank-action" aria-label="插入一个空" title="插入一个空" data-tooltip="插入一个空" disabled={inlineFillCount >= 20} onClick={() => { closeQuestionMenus(); setInlineFillSettingsKey(fillSettingsKey); onQuestionAction(structureTarget, 'add-blank', selectedFillSubquestion ? structureSubTarget ?? undefined : undefined) }}><svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M2 12v4h12v-4M16 3v8M12 7h8" /></svg></button>}
           <div className="question-structure-title-actions">
             {<>
               {(inlineFillScore || comprehensiveSubquestion || selectedMultipleQuestion) && !showQuestionDetailRows && <span className="question-fill-settings-action question-fill-settings-anchor">
-                {structureHasMore && fillSettingsOpen && <div className={`question-fill-settings-menu ${inlineFillScore ? 'is-fill-score-settings' : ''} ${comprehensiveSubquestion && selectedSubType === 'multiple' ? 'is-multiple-choice' : ''}`} role="group" aria-label={inlineFillScore ? '填空与分值设置' : '小题设置'} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+                {structureHasMore && fillSettingsOpen && <div className={`question-fill-settings-menu ${inlineFillScore ? 'is-fill-score-settings' : ''} ${selectedMultipleQuestion && !comprehensiveSubquestion ? 'is-partial-score-settings' : ''} ${comprehensiveSubquestion && selectedSubType === 'multiple' ? 'is-multiple-choice' : ''}`} role="group" aria-label={inlineFillScore ? '填空与分值设置' : '小题设置'} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
                   {canChangeComprehensiveType && <label>题型<select aria-label={`第${structureTarget}题第${structureSubTarget + 1}小题题型`} value={selectedSubType ?? 'solution'} onChange={(event) => onQuestionAction(structureTarget, `subquestion-type:${event.currentTarget.value}`, undefined, structureSubTarget)}><option value="single">单选题</option><option value="multiple">多选题</option><option value="judge">判断题</option><option value="fill">填空题</option><option value="solution">解答题</option>{selectedSubType === 'essay' && <option value="essay">作文题</option>}</select></label>}
                   {canChangeComprehensiveType && (selectedSubType === 'single' || selectedSubType === 'multiple') && <label><InlineQuestionNumber value={selectedOptionCount ?? 4} label={`第${structureTarget}题第${structureSubTarget + 1}小题选项数`} unit="个选项" min={MIN_CHOICE_OPTIONS} max={MAX_CHOICE_OPTIONS} step={1} alwaysShowStepper onCommit={(count) => onQuestionAction(structureTarget, 'option-count', count, structureSubTarget)} /></label>}
                   {structureLocked && selectedMultipleQuestion && <label>分值 <InlineQuestionNumber value={structureSummaryScore} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'score', score, structureSubTarget ?? undefined)} /></label>}
                   {selectedMultipleQuestion && <label>少选得 <InlineQuestionNumber value={structureSubTarget === null ? structureItem?.partialScore ?? 0 : structureItem?.subquestionPartialScores?.[structureSubTarget] ?? structureItem?.partialScore ?? 0} label={`第${structureTarget}题少选得分`} unit="分" min={0} max={structureSummaryScore} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'partial-score', score, structureSubTarget ?? undefined)} /></label>}
                   {inlineFillScore && <>
-                    <label>空数 <InlineQuestionNumber value={inlineFillCount} label={`第${structureTarget}题空数`} unit="个空" min={1} max={20} step={1} alwaysShowStepper onCommit={(count) => onQuestionAction(structureTarget, 'blank-count', count, structureSubTarget ?? undefined)} /></label>
-                    {inlineFillCount === 1 ? <label>分值 <InlineQuestionNumber value={inlineFillScores?.[0] ?? (selectedFillSubquestion && structureSubTarget !== null ? structureItem?.subquestionScores?.[structureSubTarget] : structureItem?.score)} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'blank-score', score, structureSubTarget ?? undefined)} /></label> : <><div className="question-blank-score-list"><div className="question-blank-score-row"><span>统一每空</span><InlineQuestionNumber value={inlinePerBlankScore} label={`第${structureTarget}题统一每空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'blank-score', score, structureSubTarget ?? undefined)} /></div>{Array.from({ length: inlineFillCount }, (_, blankIndex) => <div className="question-blank-score-row" key={blankIndex}><span>空{circledNumbers[blankIndex] ?? blankIndex + 1}</span><InlineQuestionNumber value={inlineFillScores?.[blankIndex] ?? (selectedFillSubquestion && structureSubTarget !== null ? structureItem?.subquestionScores?.[structureSubTarget] ?? 0 : structureItem?.score ?? 0) / inlineFillCount} label={`第${structureTarget}题第${blankIndex + 1}空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, selectedFillSubquestion ? `comprehensive-blank-score:${blankIndex}` : 'slot-score', score, selectedFillSubquestion ? structureSubTarget ?? undefined : blankIndex)} /><button type="button" className="question-blank-delete" aria-label={`删除第${structureTarget}题第${blankIndex + 1}空`} title={`删除空${blankIndex + 1}`} onClick={() => onQuestionAction(structureTarget, `delete-blank:${blankIndex}`, undefined, selectedFillSubquestion ? structureSubTarget ?? undefined : undefined)}><Trash2 size={14} /></button></div>)}</div></>}
+                    <div className="question-fill-settings-fields">
+                      <label>空数 <InlineQuestionNumber value={inlineFillCount} label={`第${structureTarget}题空数`} unit="个空" min={1} max={20} step={1} alwaysShowStepper onCommit={(count) => onQuestionAction(structureTarget, 'blank-count', count, structureSubTarget ?? undefined)} /></label>
+                      {inlineFillCount === 1
+                        ? <label>分值 <InlineQuestionNumber value={inlineFillScores?.[0] ?? (selectedFillSubquestion && structureSubTarget !== null ? structureItem?.subquestionScores?.[structureSubTarget] : structureItem?.score)} label={`第${structureTarget}题分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'blank-score', score, structureSubTarget ?? undefined)} /></label>
+                        : <label>统一每空 <InlineQuestionNumber value={inlinePerBlankScore} label={`第${structureTarget}题统一每空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, 'blank-score', score, structureSubTarget ?? undefined)} /></label>}
+                    </div>
+                    {inlineFillCount > 1 && <div className="question-blank-score-list">
+                      {Array.from({ length: inlineFillCount }, (_, blankIndex) => <div className="question-blank-score-row" key={blankIndex}>
+                        <span>空{circledNumbers[blankIndex] ?? blankIndex + 1}</span>
+                        <InlineQuestionNumber value={inlineFillScores?.[blankIndex] ?? (selectedFillSubquestion && structureSubTarget !== null ? structureItem?.subquestionScores?.[structureSubTarget] ?? 0 : structureItem?.score ?? 0) / inlineFillCount} label={`第${structureTarget}题第${blankIndex + 1}空分值`} unit="分" min={0} max={300} step={0.5} alwaysShowStepper onCommit={(score) => onQuestionAction(structureTarget, selectedFillSubquestion ? `comprehensive-blank-score:${blankIndex}` : 'slot-score', score, selectedFillSubquestion ? structureSubTarget ?? undefined : blankIndex)} />
+                        <button type="button" className="question-blank-delete" aria-label={`删除第${structureTarget}题第${blankIndex + 1}空`} title={`删除空${blankIndex + 1}`} onClick={() => onQuestionAction(structureTarget, `delete-blank:${blankIndex}`, undefined, selectedFillSubquestion ? structureSubTarget ?? undefined : undefined)}><Trash2 size={14} /></button>
+                      </div>)}
+                    </div>}
                   </>}
                   <button type="button" className="question-fill-settings-confirm" onClick={() => setInlineFillSettingsKey(null)}>确定</button>
                 </div>}
@@ -1794,6 +1821,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                 <button type="button" className="question-structure-add question-option-action" disabled={(selectedOptionCount ?? 4) <= MIN_CHOICE_OPTIONS} aria-label="减少一个选项" data-tooltip="减少一个选项：A–D 变为 A–C" onClick={() => { closeQuestionMenus(); onQuestionAction(structureTarget, 'remove-option', structureSubTarget ?? undefined) }}><span className="question-option-action-icon" aria-hidden="true">A－</span></button>
               </>}
               {!structureLocked && <button type="button" className="question-structure-add question-option-action" aria-label="插入题目" data-tooltip="插入题目" title="插入题目" onClick={() => { closeQuestionMenus(); onQuestionAction(structureTarget, 'insert-after') }}><Plus size={16} /></button>}
+
               {hasAnswerSettings && <span className="question-answer-action">
                 <button type="button" className="question-structure-add question-option-action" aria-label="作答设置" aria-expanded={(isFillAnswerBlock || selectedFillSubquestion) && inlineAnswerMenu === structureTarget} data-tooltip="设置本题作答区" title="作答设置" onClick={(event) => {
                   if (isFillAnswerBlock || selectedFillSubquestion) {
@@ -1825,7 +1853,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                 </div>}
               </span>}
               {(inlineFillScore || isFillAnswerBlock && subquestionCount === 0) && inlineFillCount > 1 && <span className="question-number-action">
-                <button type="button" className="question-structure-add question-option-action" aria-label="空序号设置" aria-expanded={inlineNumberMenu === structureTarget} data-tooltip="设置当前小题各空序号" title="空序号设置" onClick={() => {
+                <button type="button" className="question-structure-add question-option-action" aria-label="修改序号" aria-expanded={inlineNumberMenu === structureTarget} data-tooltip="修改各空序号" title="修改序号" onClick={() => {
                   if (inlineNumberMenu === structureTarget) { setInlineNumberMenu(null); return }
                   openInlineNumberSettings(structureTarget, selectedFillSubquestion ? structureSubTarget ?? undefined : undefined)
                 }}><ListOrdered size={16} /></button>
@@ -1851,12 +1879,6 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
             <button type="button" aria-label="关闭题目操作" onClick={() => { suppressedHoverQuestion.current = `${structureTarget}:${structureSubTarget ?? ''}`; setExpandedQuestion(null); setHoveredQuestion(null); if (questionSelection?.number !== undefined) onQuestionAction(undefined, 'clear') }}>×</button>
           </div>
         </div>
-        {showQuestionDetails && !structureLocked && deletedRow?.number === structureTarget && deletedRow.after === block && onUndo && <div className="question-structure-toolbar-actions">
-          <button type="button" className="question-structure-undo" onClick={() => {
-            setDeletedRow(undefined)
-            onUndo()
-          }}><Undo2 size={13} /> 撤销删除</button>
-        </div>}
         {showQuestionDetails && showQuestionDetailRows && <div className="question-structure-rows">
           {hasMultipleFillSlots && <div className="question-structure-fill-summary">
             <InlineQuestionNumber value={fillSlotCount} label={`第${structureTarget}题小题数`} unit="个小题" min={1} max={20} step={1} onCommit={(count) => onQuestionAction(structureTarget, 'blank-count', count)} />
@@ -1892,6 +1914,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                   ...(index !== undefined && (block.objectiveMode === 'multiple' || structureItem?.subquestionTypes?.[index] === 'multiple') ? [{ title: '少选得分', value: structureItem?.subquestionPartialScores?.[index] ?? 0, action: 'partial-score', unit: '分', min: 0, max: score, step: 0.5 }] : []),
                 ].map(({ title, value, action, unit, min, max, step }) => <span key={`${structureTarget}-${action}`} className="question-structure-score-field">
                   {action === 'partial-score' && <span>少选得</span>}
+                  {action === 'blank-count' && <span>空数</span>}
                   <InlineQuestionNumber
                     value={value}
                     label={`${rowLabel}${title}`}
@@ -1910,7 +1933,6 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
                 aria-label={`删除${rowLabel}`}
                 title={block.questionGroupDraft?.type === 'comprehensive' && subquestionCount <= 2 ? '综合题至少保留两道小题' : `删除${rowLabel}`}
                 onClick={() => {
-                  setPendingRowDelete({ number: structureTarget, count: subquestionCount, before: block })
                   onQuestionAction(structureTarget, 'delete-subquestion', index)
                 }}><Trash2 size={14} /></button>}
               {fillSubquestion && blanks > 1 && fillSubExpanded && <div className="question-blank-score-list question-subquestion-blank-scores" role="group" aria-label={`${rowLabel}逐空分值`}>
@@ -1942,6 +1964,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
         </span>
         <>
           {!structureLocked && <button type="button" disabled={(hoveredPresetItem?.subquestionCount ?? 0) >= 20} title={(hoveredPresetItem?.subquestionCount ?? 0) >= 20 ? '最多 20 个小题' : (hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} aria-label={(hoveredPresetItem?.subquestionCount ?? 0) > 0 ? '新增小题' : '拆分小题'} onClick={() => splitQuestion(hoveredPreset.number)}><Network size={16} /></button>}
+          {!structureLocked && hoveredFill && (hoveredPreset.subIndex !== undefined || !(hoveredPresetItem?.subquestionCount)) && <button type="button" title="插入一个空" aria-label="插入一个空" disabled={hoveredBlankCount >= 20} onClick={() => { closeQuestionMenus(); setHoveredQuestion({ number: hoveredPreset.number, subIndex: hoveredPreset.subIndex ?? null }); setHoveredPreset(null); setInlineFillSettingsKey(`${hoveredPreset.number}:${hoveredPreset.subIndex ?? ''}`); onQuestionAction(hoveredPreset.number, 'add-blank', hoveredPreset.subIndex) }}><svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M2 12v4h12v-4M16 3v8M12 7h8" /></svg></button>}
           {!structureLocked && <button type="button" title="插入题目" aria-label="插入题目" onClick={() => { closeQuestionMenus(); onQuestionAction(hoveredPreset.number, 'insert-after') }}><Plus size={16} /></button>}
           {hasAnswerSettings && <button type="button" title="作答设置" aria-label="作答设置" onClick={(event) => {
             if (isFillAnswerBlock || hoveredPreset.subIndex !== undefined && hoveredPresetItem?.subquestionTypes?.[hoveredPreset.subIndex] === 'fill') {
@@ -2234,7 +2257,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
           </section>
         })}
       </div>}
-      {!mergedQuestionParts && block.kind === 'short-answer' && <ShortAnswerContent block={{ ...block, responseStyle: effectiveSubjectiveStyle }} subject={subject} fillModule={effectiveSubjectiveStyle === 'lines'} lineHeight={subjectiveLineHeight} activeSlotKey={activeSlotKey} onSlotClick={isFillAnswerBlock ? openSlotSettings : undefined} onSlotSettingChange={isFillAnswerBlock ? updateSlotSetting : undefined} showInlineHandwriteScore={subjectiveManualGrading && manualScoreStyle === 'handwrite' && (isFillAnswerBlock || effectiveSubjectiveStyle === 'lines')} showInlineSlashScore={isFillAnswerBlock && subjectiveManualGrading && manualScoreStyle === 'slash'} allowHalfScore={allowHalfScore} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(block, number, value) : undefined} />}
+      {!mergedQuestionParts && block.kind === 'short-answer' && <ShortAnswerContent block={{ ...block, responseStyle: effectiveSubjectiveStyle }} subject={subject} fillModule={effectiveSubjectiveStyle === 'lines'} lineHeight={subjectiveLineHeight} activeSlotKey={activeSlotKey} onSlotClick={isFillAnswerBlock ? openSlotSettings : undefined} onSlotSettingChange={isFillAnswerBlock ? updateSlotSetting : undefined} showInlineHandwriteScore={subjectiveManualGrading && manualScoreStyle === 'handwrite' && (isFillAnswerBlock || effectiveSubjectiveStyle === 'lines')} inlineSlashScoreStyle={isFillAnswerBlock && subjectiveManualGrading && manualScoreStyle !== 'handwrite' ? manualScoreStyle : undefined} allowHalfScore={allowHalfScore} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(block, number, value) : undefined} />}
       {!mergedQuestionParts && block.kind === 'mixed' && (
         <div className="mixed-area">
           {(() => {

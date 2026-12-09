@@ -67,6 +67,11 @@ export const distributeHalfPointScore = (score: number, count: number) => {
   return Array.from({ length: count }, (_, index) => (base + (index < halfPoints % count ? 1 : 0)) / 2)
 }
 const distribute = distributeHalfPointScore
+function resizeBlankScores(prior: number[] | undefined, total: number, oldCount: number, count: number) {
+  const scores = prior?.length === oldCount ? prior : distribute(total, oldCount)
+  const uniform = scores.length > 0 && scores.every((value) => value === scores[0])
+  return Array.from({ length: count }, (_, index) => scores[index] ?? (uniform ? scores[0] : 0))
+}
 const summarize = (draft: QuestionGroupDraft, items: Item[]) => ({
   ...draft, items, questionCount: items.length, startNumber: items[0]?.number ?? draft.startNumber,
   totalScore: round(items.reduce((total, item) => total + item.score, 0)),
@@ -98,7 +103,7 @@ function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch
         const prior = item.subquestionBlankScores?.[index]
         if (affected && patch.blankScore !== undefined) return Array(count).fill(round(patch.blankScore))
         if (prior?.length === count && (!affected || score === undefined)) return prior
-        if (affected && patch.blankCount !== undefined && score === undefined && prior?.length && prior.every((value) => value === prior[0])) return Array(count).fill(prior[0])
+        if (affected && patch.blankCount !== undefined && score === undefined) return resizeBlankScores(prior, scores[index], item.subquestionBlankCounts?.[index] ?? 1, count)
         return distribute(scores[index], count)
       })
       next.subquestionScores = next.subquestionBlankScores.map((values) => round(values.reduce((a, b) => a + b, 0)))
@@ -111,7 +116,7 @@ function patchItem(type: QuestionGroupType, item: Item, patch: QuestionItemPatch
     if (fill) {
       next.blankCount = patch.blankCount ?? item.blankCount
       if (patch.blankScore !== undefined) next.blankScores = Array(next.blankCount).fill(round(patch.blankScore))
-      else if (patch.blankCount !== undefined && score === undefined && item.blankScores?.length && item.blankScores.every((value) => value === item.blankScores?.[0])) next.blankScores = Array(next.blankCount).fill(item.blankScores[0])
+      else if (patch.blankCount !== undefined && score === undefined) next.blankScores = resizeBlankScores(item.blankScores, item.score, item.blankCount, next.blankCount)
       else if (score !== undefined || next.blankCount !== item.blankCount) next.blankScores = distribute(next.score, next.blankCount)
       if (next.blankScores?.length) next.score = round(next.blankScores.reduce((a, b) => a + b, 0))
     }
@@ -159,7 +164,7 @@ export function removeQuestionOption(draft: QuestionGroupDraft, number: number, 
 
 export function appendQuestionBlank(draft: QuestionGroupDraft, number: number, subIndex?: number) {
   const item = draft.items.find((entry) => entry.number === number)
-  if (draft.type !== 'fill' || !item || (item.subquestionCount && subIndex === undefined)) return draft
+  if (!item || (draft.type !== 'fill' && !(draft.type === 'comprehensive' && subIndex !== undefined && item.subquestionTypes?.[subIndex] === 'fill')) || (item.subquestionCount && subIndex === undefined)) return draft
   const count = subIndex === undefined ? item.blankCount : item.subquestionBlankCounts?.[subIndex] ?? 1
   return updateQuestionItem(draft, number, { blankCount: count + 1 }, subIndex)
 }

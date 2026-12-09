@@ -17,6 +17,8 @@ export type NoticeStyle = 'daily' | 'exam'
 export type QuestionNumberOrder = 'within-major-continuous' | 'whole-paper-continuous'
 export type ObjectiveSortMode = 'number-vertical-option-horizontal' | 'number-horizontal-option-vertical' | 'number-horizontal-option-horizontal'
 export type SubjectiveAnswerStyle = 'blank' | 'lines'
+export type SlashScoreStyle = 'slash' | 'slash-deduct'
+export type ManualScoreStyle = 'handwrite' | SlashScoreStyle
 export type HeaderPreset = 'quiz' | 'exam'
 export type HeaderTemplateId = 'daily-quiz' | 'exam-general' | 'beijing-exam-reference' | 'shenzhen-exam-reference-a' | 'shenzhen-exam-reference-b' | 'guangzhou-exam-reference'
 export type HeaderEvidence = 'product-default' | 'official-sample' | 'official-rules' | 'reference-layout'
@@ -153,7 +155,7 @@ export interface AnswerBlock {
   showQuestionCount?: boolean
   showUnitScore?: boolean
   showScoreBox?: boolean
-  manualScoreStyle?: 'handwrite' | 'slash'
+  manualScoreStyle?: ManualScoreStyle
   allowHalfScore?: boolean
   scoreStep?: number
   userInserted?: boolean
@@ -223,7 +225,7 @@ export interface AnswerSheetSettings {
   subjectiveLineHeight: number
   showHeaderDivider?: boolean
   subjectiveManualGrading?: boolean
-  manualScoreStyle?: 'handwrite' | 'slash'
+  manualScoreStyle?: ManualScoreStyle
   allowHalfScore?: boolean
   noticeText: string
   showFooter: boolean

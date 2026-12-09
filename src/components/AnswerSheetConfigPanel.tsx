@@ -311,17 +311,18 @@ export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps,
 
     <section className="visual-setting-section">
       <h3>手批方式</h3>
-      <div className="visual-radio-group" role="radiogroup" aria-label="手批方式">
+      <div className="visual-radio-group visual-grading-choices" role="radiogroup" aria-label="手批方式">
         {([
           { value: 'none', label: '不启用', icon: Ban },
           { value: 'handwrite', label: '手写', icon: PenLine },
-          { value: 'slash', label: '划线', icon: Slash },
+          { value: 'slash-deduct', label: '划线扣分', icon: Slash },
+          { value: 'slash', label: '划线加分', icon: Slash },
         ] as const).map((choice) => <label className="visual-radio" key={choice.value}>
           <input type="radio" name={`${choiceId}-grading`} value={choice.value} checked={gradingMode === choice.value} onChange={() => props.onSettingsChange(choice.value === 'none' ? { subjectiveManualGrading: false } : { subjectiveManualGrading: true, manualScoreStyle: choice.value })} />
           <span className="visual-radio-face"><choice.icon size={19} strokeWidth={1.5} /><span>{choice.label}</span></span>
         </label>)}
       </div>
-      {settings.subjectiveManualGrading && settings.manualScoreStyle === 'slash' && <div className="visual-half-score"><MetisCheckbox checked={!!settings.allowHalfScore} onChange={(event) => props.onSettingsChange({ allowHalfScore: event.target.checked })}>显示独立 0.5 格</MetisCheckbox></div>}
+      {(gradingMode === 'slash' || gradingMode === 'slash-deduct') && <div className="visual-half-score"><MetisCheckbox checked={!!settings.allowHalfScore} onChange={(event) => props.onSettingsChange({ allowHalfScore: event.target.checked })}>显示独立 0.5 格</MetisCheckbox></div>}
     </section>
 
     <section className="visual-setting-section">

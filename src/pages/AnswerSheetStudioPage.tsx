@@ -1293,26 +1293,10 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       <div className={`studio-body stage-editor ${fromPaper ? 'paper-structure-locked' : ''}`} ref={studioRef}>
         {questionGroupBatchResult?.after === document && questionGroupBatchResult.removedCount && <div className="question-delete-feedback">
           <span role="status">已删除 {questionGroupBatchResult.removedCount} 道题</span>
-          <button type="button" onClick={() => {
-            undo()
-            setSelectedBlockId(questionGroupBatchResult.id)
-            setStructure({ id: questionGroupBatchResult.id })
-            setQuestionGroupBatchResult(undefined)
-          }}>撤销删除</button>
           <button type="button" aria-label="关闭删除提示" onClick={() => setQuestionGroupBatchResult(undefined)}>×</button>
         </div>}
         {deletedQuestion?.after === document && <div className="question-delete-feedback">
           <span role="status">已删除第 {deletedQuestion.number} 题</span>
-          <button type="button" onClick={() => {
-            undo()
-            const restored = history[history.length - 1]?.blocks.find((block) => block.id === deletedQuestion.id)
-            if (restored) {
-              setSelectedBlockId(restored.id)
-              setActivePage(restored.page)
-              setStructure({ id: restored.id, number: deletedQuestion.number })
-            }
-            setDeletedQuestion(undefined)
-          }}>撤销删除</button>
           <button type="button" aria-label="关闭删除提示" onClick={() => setDeletedQuestion(undefined)}>×</button>
         </div>}
         <EditorToolbar
