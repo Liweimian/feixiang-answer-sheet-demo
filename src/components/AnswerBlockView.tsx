@@ -3,7 +3,7 @@ import { InlineQuestionNumber } from './InlineQuestionNumber'
 import { editableQuestionGroup, MAX_CHOICE_OPTIONS, MIN_CHOICE_OPTIONS } from '../features/answer-sheet/directQuestionEdit'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { MetisInput, MetisInputNumber, MetisSelect } from '@yuanfudao/metis-web-component'
-import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, Combine, GripVertical, Image, Italic, LockKeyhole, ListOrdered, MoreHorizontal, Network, Omega, Pencil, Plus, Redo2, Scissors, SlidersHorizontal, Sigma, Table2, Trash2, Underline, Undo2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, Combine, GripVertical, Image, Italic, LockKeyhole, ListOrdered, MoreHorizontal, Network, Omega, Pencil, Plus, Scissors, SlidersHorizontal, Sigma, Table2, Trash2, Underline } from 'lucide-react'
 import { isQuestionBlockKind, type AnswerBlock, type AnswerBlockKind, type ContentElement, type FillSlotSetting, type FillSlotStyle, type FloatingContentObject, type ManualScoreStyle, type ObjectiveSortMode, type SlashScoreStyle, type SubquestionNumberStyle } from '../features/answer-sheet/types'
 import { formatQuestionRange, moduleTitleWithoutQuestionRange, questionNumbers } from '../features/answer-sheet/range'
 import { sourceParts } from '../features/answer-sheet/operations'
@@ -2000,8 +2000,6 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
       {selected && (block.kind === 'essay' ? essayEditing : solutionClickSelection ? solutionTyping : hoveringAnswerArea && structureTarget === null) && (block.kind !== 'objective' || block.mergedParts?.length) && (
         <div className="block-floating-tools" onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setHoveringAnswerArea(true)} onClick={(event) => event.stopPropagation()}>
           {block.kind !== 'objective' && onToggleContent && <>
-            <button type="button" onClick={onUndo} title="撤销"><Undo2 size={12} /></button>
-            <button type="button" onClick={onRedo} title="重做"><Redo2 size={12} /></button>
             <button type="button" onClick={() => onUpdateBlock?.({ fontSize: block.fontSize === 'small' ? 'medium' : block.fontSize === 'medium' ? 'large' : 'small' })}>字号：{block.fontSize === 'large' ? '大' : block.fontSize === 'small' ? '小' : '中'}</button>
             <button type="button" onClick={() => onUpdateBlock?.({ lineSpacing: block.lineSpacing === 'compact' ? 'normal' : block.lineSpacing === 'normal' ? 'loose' : 'compact' })}>行距：{block.lineSpacing === 'loose' ? '宽' : block.lineSpacing === 'compact' ? '窄' : '标准'}</button>
             <button type="button" aria-pressed={block.textBold} onMouseDown={(event) => event.preventDefault()} onClick={() => { if (!formatAnswerText('bold')) onUpdateBlock?.({ textBold: !block.textBold }) }} title="粗体"><Bold size={12} /></button>
