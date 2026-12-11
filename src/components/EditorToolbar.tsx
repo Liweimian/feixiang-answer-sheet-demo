@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MetisButton } from '@yuanfudao/metis-web-component'
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, Link2, ListChecks, Save } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, Link2, ListChecks, MoreHorizontal, Save, Share2 } from 'lucide-react'
 import type { ExamPaper } from '../features/answer-sheet/types'
 
 interface EditorToolbarProps {
@@ -19,6 +19,7 @@ interface EditorToolbarProps {
   onSave: () => void
   onPreflight: () => void
   downloading: boolean
+  onShareToSchool: () => void
   onDownload: () => void
   onDownloadAnnotated: () => void
   onAnswers: () => void
@@ -33,6 +34,16 @@ interface EditorToolbarProps {
 
 export function EditorToolbar(props: EditorToolbarProps) {
   const currentStage = props.paper.grade.includes('高中') || props.paper.grade.startsWith('高') ? '高中' : props.paper.grade.includes('初中') || props.paper.grade.startsWith('初') ? '初中' : '小学'
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!moreMenuOpen) return
+    const close = (event: PointerEvent) => { if (!moreMenuRef.current?.contains(event.target as Node)) setMoreMenuOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMoreMenuOpen(false) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+  }, [moreMenuOpen])
   const [subjectMenuOpen, setSubjectMenuOpen] = useState(false)
   const [menuStage, setMenuStage] = useState(currentStage)
   const subjectMenuRef = useRef<HTMLDivElement>(null)
@@ -66,7 +77,13 @@ export function EditorToolbar(props: EditorToolbarProps) {
         <MetisButton data-review-anchor="10" type="bordered" icon={<Eye size={16} />} onClick={props.onPreview}>预览</MetisButton>
         {props.fromPaper && <MetisButton data-review-anchor="9" type={props.originalPaperOpen ? 'primary' : 'bordered'} icon={<Eye size={16} />} onClick={props.onOriginalPaper}>查看原卷</MetisButton>}
         <MetisButton className="editor-save-button" type="primary" icon={<Save size={16} />} loading={props.saving} onClick={props.onSave}>保存</MetisButton>
-        <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>
+        {props.fromPaper ? <div className="editor-more-actions" ref={moreMenuRef}>
+          <MetisButton type="bordered" icon={<MoreHorizontal size={16} />} aria-haspopup="menu" aria-expanded={moreMenuOpen} onClick={() => setMoreMenuOpen((open) => !open)}>更多</MetisButton>
+          {moreMenuOpen && <div className="record-more-menu" role="menu">
+            <button type="button" role="menuitem" disabled={props.downloading} onClick={() => { setMoreMenuOpen(false); props.onDownload() }}><Download size={16} />{props.downloading ? '下载中…' : '下载'}</button>
+            <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); props.onShareToSchool() }}><Share2 size={16} />共享到校本库</button>
+          </div>}
+        </div> : <MetisButton type="bordered" icon={<Download size={16} />} loading={props.downloading} onClick={props.onDownload}>下载</MetisButton>}
       </div>
     </section>
   )

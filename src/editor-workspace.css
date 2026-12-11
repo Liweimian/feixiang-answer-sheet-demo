@@ -1756,3 +1756,7 @@
 .stage-editor .paper-stack .short-answer-slot-row:has(> .fill-slot-item[data-subquestion-index])::before { display: none; }
 .stage-editor .paper-stack .fill-slot-item[data-subquestion-index].question-row-toolbar-active:not(.question-row-active) { background: #eaf5fb; box-shadow: inset 0 0 0 1px #a9d0e5; border-radius: 4px; }
 @media print { .stage-editor .paper-stack .fill-slot-item[data-subquestion-index] { background: transparent !important; box-shadow: none !important; } }
+
+.editor-more-actions { position: relative; flex-shrink: 0; }
+.editor-more-actions .record-more-menu { width: 184px; z-index: 100; }
+.editor-more-actions .record-more-menu button:disabled { opacity: .5; cursor: wait; }

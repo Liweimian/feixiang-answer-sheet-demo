@@ -1321,6 +1321,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
               onPreview={() => setPreviewOpen(true)}
               onPreflight={() => setPreflightOpen(true)}
               downloading={downloading}
+              onShareToSchool={() => MetisMessage.info('当前演示暂未接入校本库共享服务')}
               onDownload={() => void downloadPdf()}
               onDownloadAnnotated={() => {
                 downloadAnnotatedAnswerSheet(document, draftVersion)
