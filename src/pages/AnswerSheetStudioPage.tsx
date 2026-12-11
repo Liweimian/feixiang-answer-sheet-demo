@@ -77,6 +77,9 @@ function cloneDefaultDocument(): AnswerSheetDocument {
 }
 
 function normalizeHeaderIdentity(document: AnswerSheetDocument): AnswerSheetDocument {
+  if (!['daily-quiz', 'beijing-exam-reference'].includes(document.header.templateId)) {
+    document = { ...document, header: instantiateHeaderTemplate(document.header.preset === 'quiz' ? 'daily-quiz' : 'beijing-exam-reference') }
+  }
   if (document.header.preset !== 'quiz') return document
   return {
     ...document,
@@ -1148,7 +1151,7 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
   }
 
   const applyPreset = (preset: HeaderPreset) => {
-    const nextHeader = instantiateHeaderTemplate(preset === 'quiz' ? 'daily-quiz' : 'exam-general')
+    const nextHeader = instantiateHeaderTemplate(preset === 'quiz' ? 'daily-quiz' : 'beijing-exam-reference')
     const nextSettings: AnswerSheetSettings = preset === 'quiz'
       ? {
           ...settings,
