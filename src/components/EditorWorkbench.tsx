@@ -1,7 +1,6 @@
 import { ReviewWindow } from '../review/ReviewWindow'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, FileText, PanelTop, Settings2 } from 'lucide-react'
-import { examHeaderTemplates } from '../data/headerTemplates'
+import { Check, ChevronDown, FileText, ListOrdered, Settings2 } from 'lucide-react'
 import type {
   AnswerBlock,
   AnswerBlockKind,
@@ -16,7 +15,7 @@ import type {
 } from '../features/answer-sheet/types'
 import { AnswerSheetCanvas, type CanvasQuestionSelection } from './AnswerSheetCanvas'
 import type { QuestionStructurePanelProps } from './QuestionStructurePanel'
-import { AnswerSheetConfigPanel, AnswerSheetMoreSettings } from './AnswerSheetConfigPanel'
+import { AnswerSheetConfigPanel, AnswerSheetMoreSettings, ObjectiveArrangementSettings } from './AnswerSheetConfigPanel'
 
 interface EditorWorkbenchProps {
   document: AnswerSheetDocument
@@ -70,7 +69,7 @@ interface EditorWorkbenchProps {
 
 export function EditorWorkbench(props: EditorWorkbenchProps) {
   const { paper, blocks, mode, pageCount, settings } = props.document
-  const [openMenu, setOpenMenu] = useState<'layout' | 'header' | 'more' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'layout' | 'objective' | 'more' | null>(null)
   const [pendingPaperSize, setPendingPaperSize] = useState(settings.paperSize)
   const toolbarRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -87,8 +86,6 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
       window.removeEventListener('keydown', closeOnEscape)
     }
   }, [])
-  const headerOptions = [{ id: 'daily-quiz', label: '日常测验' }, ...examHeaderTemplates.map((template) => ({ id: template.id, label: template.shortName }))]
-  const headerId = props.document.header.preset === 'quiz' ? 'daily-quiz' : props.document.header.templateId
   const printRulePack = props.rulePacks.find((pack) => pack.id === props.printDocument?.rulePackId) ?? props.rulePack
 
   return (
@@ -108,12 +105,10 @@ export function EditorWorkbench(props: EditorWorkbenchProps) {
           </div>}
         </div>
         <div className="layout-menu-anchor">
-          <button type="button" className="layout-menu-trigger" aria-expanded={openMenu === 'header'} onClick={() => setOpenMenu(openMenu === 'header' ? null : 'header')}><PanelTop size={17} /><span>表头：{headerOptions.find((option) => option.id === headerId)?.label ?? '日常测验'}</span><ChevronDown size={13} /></button>
-          {openMenu === 'header' && <div className="header-choice-panel" aria-label="选择表头">{headerOptions.map((option) => <button type="button" key={option.id} className={headerId === option.id ? 'is-active' : ''} onClick={() => {
-            if (option.id === 'daily-quiz') props.onPresetChange('quiz')
-            else props.onHeaderTemplateChange(option.id as HeaderTemplateId)
-            setOpenMenu(null)
-          }}>{option.label}{headerId === option.id && <Check size={14} />}</button>)}</div>}
+          <button type="button" className="layout-menu-trigger" aria-expanded={openMenu === 'objective'} onClick={() => setOpenMenu(openMenu === 'objective' ? null : 'objective')}><ListOrdered size={17} /><span>客观题排列</span><ChevronDown size={13} /></button>
+          {openMenu === 'objective' && <div className="more-settings-popover" aria-label="客观题排列">
+            <ObjectiveArrangementSettings document={props.document} onSettingsChange={props.onSettingsChange} />
+          </div>}
         </div>
         <i className="layout-toolbar-divider" />
         <div className="layout-menu-anchor">

@@ -264,7 +264,7 @@ export function AnswerSheetHeader({ header, paper, settings, page, pageCount, ed
   const [selectedId, setSelectedId] = useState('')
   const [preview, setPreview] = useState<HeaderModule>()
   const [invalid, setInvalid] = useState(false)
-  const hideableKinds = new Set(['candidate-number', 'barcode', 'notice', 'fill-sample', 'absence-mark'])
+  const hideableKinds = new Set(['candidate-number', 'barcode', 'absence-mark'])
 
   useEffect(() => {
     if (selectedId && !header.modules.some((item) => item.id === selectedId)) setSelectedId('')

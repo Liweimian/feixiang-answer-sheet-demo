@@ -1,3 +1,4 @@
+import { validateSourcePaper } from '../features/answer-sheet/sourcePaperFile'
 import { ReviewToggle } from '../review/ReviewToggle'
 import { createLibraryDraft } from '../features/answer-sheet/libraryDraft'
 import { QuestionTypeLibrary } from '../components/QuestionTypeLibrary'
@@ -1479,16 +1480,16 @@ export function AnswerSheetStudioPage({ initialDocument, uploadedSourceFile, onA
       <BatchQuestionGroupDialog open={batchGroupOpen} subject={paper.subject} suggestedStart={suggestedQuestionStart} onClose={() => setBatchGroupOpen(false)} onSubmit={addBatchQuestionGroups} />
       <QuestionGroupDialog open={questionGroupOpen} suggestedStart={suggestedQuestionStart} type={questionGroupType} subject={paper.subject} onClose={() => setQuestionGroupOpen(false)} onSubmit={addQuestionGroup} />
       {!fromPaper && <ObjectiveAnswerDialog open={objectiveAnswerOpen} blocks={blocks} onClose={() => setObjectiveAnswerOpen(false)} onSave={saveAnswers} />}
-      <SourcePaperPreviewDialog file={uploadedSourceOpen ? uploadedSourceFile : undefined} onClose={() => setUploadedSourceOpen(false)} />
+      <SourcePaperPreviewDialog file={uploadedSourceOpen ? uploadedSourceFile : undefined} onClose={() => setUploadedSourceOpen(false)} onReplace={onAssociateSource} />
       {previewOpen && <div className="answer-sheet-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false) }}>
         <div className="answer-sheet-preview-dialog" role="dialog" aria-modal="true" aria-label="答题卡预览" onKeyDown={(event) => { if (event.key === 'Escape') setPreviewOpen(false) }}>
           <header className="answer-sheet-preview-header"><strong>答题卡预览</strong><span>共 {document.pageCount} 面</span><button type="button" autoFocus onClick={() => setPreviewOpen(false)}>关闭</button></header>
           <div className="answer-sheet-preview-pages">{Array.from({ length: document.pageCount }, (_, index) => <PaperPage key={index + 1} paper={paper} blocks={blocks} mode={document.mode} rulePack={rulePack} settings={settings} header={document.header} page={index + 1} pageCount={document.pageCount} />)}</div>
         </div>
       </div>}
-      <input ref={associateSourceInputRef} type="file" hidden onChange={(event) => {
+      <input ref={associateSourceInputRef} type="file" accept=".pdf,.docx" hidden onChange={(event) => {
         const file = event.target.files?.[0]
-        if (file) onAssociateSource?.(file)
+        if (file) void validateSourcePaper(file).then(() => { onAssociateSource?.(file); MetisMessage.success('已关联原卷') }).catch((reason) => MetisMessage.error(reason instanceof Error ? reason.message : '文件读取失败，请重新选择'))
         event.currentTarget.value = ''
       }} />
       </StructureLockContext.Provider>

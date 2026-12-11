@@ -1,3 +1,4 @@
+import { validateSourcePaper } from '../features/answer-sheet/sourcePaperFile'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { MetisButton, MetisDialog, MetisInput, MetisMessage, MetisSelect } from '@yuanfudao/metis-web-component'
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Clock3, Copy, Download, Eye, FileCheck2, FilePlus2, Files, FileText, Link2, ListChecks, MoreHorizontal, Search, Trash2, Upload } from 'lucide-react'
@@ -333,9 +334,13 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
       <div className="tool-library-section-heading"><h2>我的答题卡</h2></div>
       <div className="library-tool-actions">
         <input ref={uploadInputRef} type="file" accept=".pdf,.docx,.txt,.md" hidden onChange={(event) => { void uploadPaper(event.target.files?.[0]); event.currentTarget.value = '' }} />
-        <input ref={associateInputRef} type="file" hidden onChange={(event) => {
+        <input ref={associateInputRef} type="file" accept=".pdf,.docx" hidden onChange={(event) => {
           const file = event.target.files?.[0]
-          if (file && associateRecordIdRef.current) onAssociateFile(associateRecordIdRef.current, file)
+          const recordId = associateRecordIdRef.current
+          if (file && recordId) void validateSourcePaper(file).then(() => {
+            onAssociateFile(recordId, file)
+            MetisMessage.success('已关联原卷')
+          }).catch((reason) => MetisMessage.error(reason instanceof Error ? reason.message : '文件读取失败，请重新选择'))
           event.currentTarget.value = ''
         }} />
         <div className="library-top-filters">
@@ -366,7 +371,7 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
             <details className="record-more" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false }}>
               <summary><MoreHorizontal size={14} />更多</summary>
               <div className="record-more-menu">
-                {fileForRecord(record) ? <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setSourceFile(fileForRecord(record)) }}><Eye size={15} />查看原卷</button>
+                {fileForRecord(record) ? <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); associateRecordIdRef.current = record.id; setSourceFile(fileForRecord(record)) }}><Eye size={15} />查看原卷</button>
                   : <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); associateRecordIdRef.current = record.id; associateInputRef.current?.click() }}><Link2 size={15} />关联原卷</button>}
                 <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setAnswerRecord(record) }}><ListChecks size={15} />设置答案</button>
                 <button type="button" className="record-delete-action" onClick={(event) => {
@@ -407,7 +412,7 @@ export function AnswerSheetListPage({ onEdit, onExperienceFromPaper, associatedF
         <label><span>分栏</span><MetisSelect value={columns} onChange={(value) => setColumns(Number(value) as 1 | 2)} options={[{ label: '单栏', value: 1 }, { label: '双栏', value: 2 }]} /></label>
       </div>
     </MetisDialog>
-    <SourcePaperPreviewDialog file={sourceFile} onClose={() => setSourceFile(undefined)} />
+    <SourcePaperPreviewDialog file={sourceFile} onClose={() => setSourceFile(undefined)} onReplace={(file) => { onAssociateFile(associateRecordIdRef.current, file); setSourceFile(file) }} />
     <ObjectiveAnswerDialog open={Boolean(answerRecord)} blocks={answerDocument?.blocks ?? []} onClose={() => setAnswerRecord(undefined)} onSave={saveRecordAnswers} />
   </div>
 }

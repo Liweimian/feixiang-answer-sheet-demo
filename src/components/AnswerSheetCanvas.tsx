@@ -217,9 +217,9 @@ export function PaperPage({ paper, blocks, mode, rulePack, settings, header, pag
         {(standard || scanEnabled) && <span className="locked-zone-label"><LockKeyhole size={10} /> {standard ? rulePack.shortName : '网阅定位'} · 身份与考号区</span>}
       </header>}
 
-      {header.preset === 'quiz' && page === 1 && settings.showNotice && (!isHeaderItemHidden('daily-notice') || !isHeaderItemHidden('daily-fill-sample')) && (
-        <div className={`candidate-notice notice-style-${settings.noticeStyle} ${!isHeaderItemHidden('daily-notice') && !isHeaderItemHidden('daily-fill-sample') ? 'has-both' : 'has-single'}`}>
-          {!isHeaderItemHidden('daily-notice') && <div className="candidate-notice-part daily-hideable-item">
+      {header.preset === 'quiz' && page === 1 && (settings.showHeaderNotice || settings.showFillSample) && (settings.showHeaderNotice && !isHeaderItemHidden('daily-notice') || settings.showFillSample && !isHeaderItemHidden('daily-fill-sample')) && (
+        <div className={`candidate-notice notice-style-${settings.noticeStyle} ${settings.showHeaderNotice && settings.showFillSample && !isHeaderItemHidden('daily-notice') && !isHeaderItemHidden('daily-fill-sample') ? 'has-both' : 'has-single'}`}>
+          {settings.showHeaderNotice && !isHeaderItemHidden('daily-notice') && <div className="candidate-notice-part daily-hideable-item">
             <strong className="notice-vertical-title">注意事项</strong>
             <ol>
               <li>答题前请将{settings.identityFields.filter((field) => field !== '学号' || !isHeaderItemHidden('daily-student-id')).join('、')}填写清楚。</li>
@@ -228,15 +228,13 @@ export function PaperPage({ paper, blocks, mode, rulePack, settings, header, pag
               <li>必须在题号对应的答题区域内作答，超出答题区域书写无效。</li>
               <li>保持答卷清洁完整，请勿折叠或污损答题卡。</li>
             </ol>
-            {onHeaderChange && <button type="button" className="daily-hide-action" aria-label="隐藏注意事项" onClick={() => hideHeaderItem('daily-notice')}><EyeOff size={9} />隐藏</button>}
           </div>}
-          {!isHeaderItemHidden('daily-fill-sample') && <div className="candidate-notice-part daily-hideable-item">
+          {settings.showFillSample && !isHeaderItemHidden('daily-fill-sample') && <div className="candidate-notice-part daily-hideable-item">
             <strong className="notice-vertical-title">填涂样例</strong>
             <div className="fill-sample">
               <span>正确填涂： <i className="fill-correct" /></span>
               <span>错误填涂： <i>●</i> <i>×</i> <i>—</i> <i>✓</i></span>
             </div>
-            {onHeaderChange && <button type="button" className="daily-hide-action" aria-label="隐藏填涂样例" onClick={() => hideHeaderItem('daily-fill-sample')}><EyeOff size={9} />隐藏</button>}
           </div>}
         </div>
       )}

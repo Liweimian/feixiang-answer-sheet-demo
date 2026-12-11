@@ -7,7 +7,7 @@ import {
   MetisRadio,
   MetisSelect,
 } from '@yuanfudao/metis-web-component'
-import { Ban, Check, ChevronLeft, ChevronRight, Pencil, PenLine, Plus, Slash, Square, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Slash, Square, Trash2 } from 'lucide-react'
 import { blockKindLabels } from '../data/mockPaper'
 import { examHeaderTemplates } from '../data/headerTemplates'
 import { questionNumbers } from '../features/answer-sheet/range'
@@ -271,6 +271,20 @@ const objectiveLayoutChoices = [
   { value: 'number-horizontal-option-horizontal', label: '题横 · 项横', title: '题号横排 · 选项横排', illustration: 'horizontal-horizontal' },
 ] as const
 
+export function ObjectiveArrangementSettings(props: Pick<AnswerSheetConfigPanelProps, 'document' | 'onSettingsChange'>) {
+  const { settings } = props.document
+  const choiceId = useId()
+  return <div className="visual-card-settings"><section className="visual-setting-section">
+      <h3>客观题排列</h3>
+      <div className="visual-radio-group objective-visual-choices" role="radiogroup" aria-label="客观题排列">
+        {objectiveLayoutChoices.map((choice) => <label className="visual-radio" key={choice.value} title={choice.title}>
+          <input type="radio" name={`${choiceId}-objective`} aria-label={choice.title} value={choice.value} checked={settings.objectiveSortMode === choice.value} onChange={() => props.onSettingsChange({ objectiveSortMode: choice.value })} />
+          <span className="visual-radio-face"><span className={`objective-miniature ${choice.illustration}`} aria-hidden="true">{[1, 2].map((number) => <span className="miniature-question" key={number}><b>{number}</b><span><i>A</i><i>B</i><i>C</i></span></span>)}</span><span>{choice.label}</span></span>
+        </label>)}
+      </div>
+  </section></div>
+}
+
 export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps, 'document' | 'onSettingsChange' | 'onModuleMergeChange' | 'onMetaVisibilityChange'>) {
   const { blocks, settings } = props.document
   const choiceId = useId()
@@ -278,6 +292,12 @@ export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps,
   const gradingMode = settings.subjectiveManualGrading ? settings.manualScoreStyle ?? 'handwrite' : 'none'
 
   return <div className="visual-card-settings">
+    <section className="visual-setting-section">
+      <h3>表头显示</h3>
+      <div className="visual-inline-toggles" role="group" aria-label="表头显示">
+        <MetisCheckbox checked={settings.showHeaderNotice === true && settings.showFillSample === true} indeterminate={!!settings.showHeaderNotice !== !!settings.showFillSample} onChange={(event) => props.onSettingsChange({ showHeaderNotice: event.target.checked, showFillSample: event.target.checked })}>注意事项和填涂样例</MetisCheckbox>
+      </div>
+    </section>
     <section className="visual-setting-section">
       <div className="visual-setting-heading"><h3>题数与分值显示</h3><span>可多选 · 即时生效</span></div>
       <div className="visual-toggle-group">
@@ -292,15 +312,8 @@ export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps,
     </section>
 
     <section className="visual-setting-section">
-      <h3>客观题填涂排列</h3>
-      <div className="visual-radio-group objective-visual-choices" role="radiogroup" aria-label="客观题填涂排列">
-        {objectiveLayoutChoices.map((choice) => <label className="visual-radio" key={choice.value} title={choice.title}>
-          <input type="radio" name={`${choiceId}-objective`} aria-label={choice.title} value={choice.value} checked={settings.objectiveSortMode === choice.value} onChange={() => props.onSettingsChange({ objectiveSortMode: choice.value })} />
-          <span className="visual-radio-face"><span className={`objective-miniature ${choice.illustration}`} aria-hidden="true">{[1, 2].map((number) => <span className="miniature-question" key={number}><b>{number}</b><span><i>A</i><i>B</i><i>C</i></span></span>)}</span><span>{choice.label}</span></span>
-        </label>)}
-      </div>
+      <h3>题块合并</h3>
       <div className="visual-setting-inline visual-merge-setting">
-        <span>题块合并</span>
         <div className="visual-inline-toggles">
           <button type="button" aria-pressed={!settings.objectiveMerge && !settings.subjectiveMerge} onClick={() => props.onModuleMergeChange('none', true)}><span className="visual-check-mark" aria-hidden="true">{!settings.objectiveMerge && !settings.subjectiveMerge && <Check size={10} strokeWidth={3} />}</span>不合并</button>
           <button type="button" aria-pressed={settings.objectiveMerge} onClick={() => props.onModuleMergeChange('objective', !settings.objectiveMerge)}><span className="visual-check-mark" aria-hidden="true">{settings.objectiveMerge && <Check size={10} strokeWidth={3} />}</span>客观题</button>
@@ -313,12 +326,10 @@ export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps,
       <h3>手批方式</h3>
       <div className="visual-radio-group visual-grading-choices" role="radiogroup" aria-label="手批方式">
         {([
-          { value: 'none', label: '不启用', icon: Ban },
-          { value: 'handwrite', label: '手写', icon: PenLine },
           { value: 'slash-deduct', label: '划线扣分', icon: Slash },
           { value: 'slash', label: '划线加分', icon: Slash },
         ] as const).map((choice) => <label className="visual-radio" key={choice.value}>
-          <input type="radio" name={`${choiceId}-grading`} value={choice.value} checked={gradingMode === choice.value} onChange={() => props.onSettingsChange(choice.value === 'none' ? { subjectiveManualGrading: false } : { subjectiveManualGrading: true, manualScoreStyle: choice.value })} />
+          <input type="radio" name={`${choiceId}-grading`} value={choice.value} checked={gradingMode === choice.value} onChange={() => props.onSettingsChange({ subjectiveManualGrading: true, manualScoreStyle: choice.value })} />
           <span className="visual-radio-face"><choice.icon size={19} strokeWidth={1.5} /><span>{choice.label}</span></span>
         </label>)}
       </div>

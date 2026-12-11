@@ -215,6 +215,8 @@ export interface AnswerSheetSettings {
   candidateNumberType: CandidateNumberType
   candidateNumberDigits: number
   identityFields: IdentityField[]
+  showHeaderNotice?: boolean
+  showFillSample?: boolean
   showNotice: boolean
   noticeStyle: NoticeStyle
   questionNumberOrder: QuestionNumberOrder

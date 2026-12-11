@@ -29,7 +29,8 @@ export function headerModulesOverlap(first: HeaderModule, second: HeaderModule):
 
 export function isHeaderModuleVisible(module: HeaderModule, settings: AnswerSheetSettings, hiddenItemIds: string[] = []): boolean {
   if (hiddenItemIds.includes(module.id)) return false
-  if (module.kind === 'notice') return settings.showNotice
+  if (module.kind === 'notice') return settings.showHeaderNotice === true
+  if (module.kind === 'fill-sample') return settings.showFillSample === true
   if (module.kind === 'barcode') return settings.candidateNumberLayouts.includes('barcode')
   if (module.kind === 'candidate-number') {
     return settings.candidateNumberLayouts.includes('fill') || settings.candidateNumberLayouts.includes('handwrite')
