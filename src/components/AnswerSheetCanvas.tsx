@@ -296,6 +296,7 @@ export function PaperPage({ paper, blocks, mode, rulePack, settings, header, pag
             subjectiveAnswerStyle={settings.subjectiveAnswerStyle}
             subjectiveLineHeight={settings.subjectiveLineHeight}
             showHeaderDivider={settings.showHeaderDivider}
+            fillBlankManualGrading={settings.fillBlankManualGrading}
             subjectiveManualGrading={settings.subjectiveManualGrading}
             manualScoreStyle={settings.manualScoreStyle}
             allowHalfScore={settings.allowHalfScore}

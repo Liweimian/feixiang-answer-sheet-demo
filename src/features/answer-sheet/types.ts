@@ -226,6 +226,7 @@ export interface AnswerSheetSettings {
   subjectiveAnswerStyle: SubjectiveAnswerStyle
   subjectiveLineHeight: number
   showHeaderDivider?: boolean
+  fillBlankManualGrading?: boolean
   subjectiveManualGrading?: boolean
   manualScoreStyle?: ManualScoreStyle
   allowHalfScore?: boolean

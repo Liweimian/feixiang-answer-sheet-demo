@@ -98,8 +98,10 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
   const outlineBlocks = blocks.filter((block) => block.kind !== 'forbidden')
   const answerSheetQuestionCount = blocks.filter((block) => isQuestionBlockKind(block.kind)).reduce((total, block) => total + questionNumbers(block.range).length, 0)
   const answerSheetTotalScore = blocks
-    .filter((block) => isQuestionBlockKind(block.kind))
+    .filter((block) => isQuestionBlockKind(block.kind) && block.questionGroupType !== 'bonus')
     .reduce((total, block) => total + Number(block.score ?? 0), 0)
+  const bonusScore = blocks.filter((block) => isQuestionBlockKind(block.kind) && block.questionGroupType === 'bonus').reduce((total, block) => total + Number(block.score ?? 0), 0)
+  const hasBonus = blocks.some((block) => block.questionGroupType === 'bonus')
   const selected = blocks.find((block) => block.id === props.selectedBlockId)
   const questionBlock = selected && isQuestionBlockKind(selected.kind)
   const blankCard = document.paper.sections.length === 0
@@ -185,7 +187,7 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
               />
             </div></div>}
             <div className="answer-sheet-total-score" aria-live="polite">
-              <span>共 <b>{answerSheetQuestionCount}</b> 道题，共 <b>{Number(answerSheetTotalScore.toFixed(2))}</b> 分</span>
+              <span>共 <b>{answerSheetQuestionCount}</b> 道题，共 <b>{Number(answerSheetTotalScore.toFixed(2))}</b> 分{hasBonus && <> · 附加题 {Number(bonusScore.toFixed(2))} 分</>}</span>
             </div>
             <div className="config-block-list">
               {outlineBlocks.map((block) => {
@@ -200,7 +202,7 @@ export function AnswerSheetConfigPanel(props: AnswerSheetConfigPanelProps) {
                   <div key={block.id} className={`config-outline-group ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined}>
                     <div className={`config-block-row ${standaloneCard ? '' : 'config-block-row-linked'}`}>
                       <button type="button" className="config-block-title-button" onClick={() => props.onSelect(block.id)}>
-                        <b>{block.title}</b>
+                        <b>{block.questionGroupType === 'bonus' && <span className="bonus-group-label">附加题 </span>}{block.title}</b>
                         <small className={isQuestion ? 'computed-group-summary' : undefined}>{isQuestion
                           ? `共 ${questionCount} 题　共 ${Number(computedGroupScore.toFixed(2))} 分`
                           : blockKindLabels[block.kind]}</small>
@@ -333,7 +335,10 @@ export function AnswerSheetMoreSettings(props: Pick<AnswerSheetConfigPanelProps,
           <span className="visual-radio-face"><choice.icon size={19} strokeWidth={1.5} /><span>{choice.label}</span></span>
         </label>)}
       </div>
-      {(gradingMode === 'slash' || gradingMode === 'slash-deduct') && <div className="visual-half-score"><MetisCheckbox checked={!!settings.allowHalfScore} onChange={(event) => props.onSettingsChange({ allowHalfScore: event.target.checked })}>显示独立 0.5 格</MetisCheckbox></div>}
+      <div className="visual-grading-options">
+        <MetisCheckbox checked={!!settings.allowHalfScore} onChange={(event) => props.onSettingsChange({ allowHalfScore: event.target.checked })}>显示独立 0.5 格</MetisCheckbox>
+        <MetisCheckbox checked={settings.fillBlankManualGrading === true} onChange={(event) => props.onSettingsChange({ fillBlankManualGrading: event.target.checked })}>填空题按小空赋分</MetisCheckbox>
+      </div>
     </section>
 
     <section className="visual-setting-section">

@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server'
 import { useStructureLock } from '../features/answer-sheet/structureLock'
 import { InlineQuestionNumber } from './InlineQuestionNumber'
 import { editableQuestionGroup, MAX_CHOICE_OPTIONS, MIN_CHOICE_OPTIONS } from '../features/answer-sheet/directQuestionEdit'
@@ -45,6 +46,7 @@ interface AnswerBlockViewProps {
   showHeaderDivider?: boolean
   subjectiveManualGrading?: boolean
   manualScoreStyle?: ManualScoreStyle
+  fillBlankManualGrading?: boolean
   allowHalfScore?: boolean
   embeddedPart?: boolean
   activeMixedPartSelection?: { id: string; number: number; subIndex?: number; expandDetails?: boolean }
@@ -453,6 +455,7 @@ function ShortAnswerContent({
   onSlotSettingChange,
   showInlineHandwriteScore = false,
   inlineSlashScoreStyle,
+  fillBlankManualGrading = false,
   allowHalfScore = false,
   onPrefixChange,
 }: {
@@ -464,6 +467,7 @@ function ShortAnswerContent({
   onSlotClick?: (slotKey: string) => void
   onSlotSettingChange?: (slotKey: string, patch: Partial<FillSlotSetting>) => void
   showInlineHandwriteScore?: boolean
+  fillBlankManualGrading?: boolean
   inlineSlashScoreStyle?: SlashScoreStyle
   allowHalfScore?: boolean
   onPrefixChange?: (number: number, value: string) => void
@@ -531,7 +535,7 @@ function ShortAnswerContent({
         ? <em data-question-number={no} data-subquestion-index={slotIndex}>{labels?.[slotIndex] ?? formatSubquestionNumber(slot, numberStyle)}<QuestionScore block={block} scoreKey={`${no}.${slot}`} fallbackScore={item?.subquestionScores?.[slotIndex]} />{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${no}.${slot}题手写分数框`} />}</em>
         : <span className="solution-score-label"><QuestionScore block={block} scoreKey={String(no)} fallbackScore={item?.score} />{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${no}题手写分数框`} />}</span>}{subType === 'single' || subType === 'multiple' || subType === 'judge'
           ? <div className="comprehensive-choice-options">{objectiveOptions(subType, subType === 'judge' ? 2 : optionCount, subject).map((option) => <span key={option}>[{option}]</span>)}</div>
-          : subType === 'fill' ? <div className="comprehensive-fill-blanks">{Array.from({ length: blankCount }, (_, index) => <i key={index} />)}</div>
+          : subType === 'fill' ? <div className="comprehensive-fill-blanks">{Array.from({ length: blankCount }, (_, index) => <span className="comprehensive-graded-blank" key={index}><i />{inlineSlashScoreStyle && fillBlankManualGrading && <ManualScoreRail score={item?.subquestionBlankScores?.[slotIndex]?.[index] ?? (item?.subquestionScores?.[slotIndex] ?? 0) / blankCount} mode={inlineSlashScoreStyle} allowHalfScore={allowHalfScore} inline />}</span>)}{inlineSlashScoreStyle && !fillBlankManualGrading && <ManualScoreRail score={item?.subquestionScores?.[slotIndex] ?? 0} mode={inlineSlashScoreStyle} allowHalfScore={allowHalfScore} inline />}</div>
           : questionStyle === 'blank' ? <div className="blank-response-area" /> : questionStyle === 'grid' ? <GridPaper rows={Math.max(1, Math.ceil(compositionRowsForWords(block.wordCount ?? 400) / numbers.length / slots.length))} cells={Math.max(1, Math.ceil(compositionRowsForWords(block.wordCount ?? 400) / numbers.length / slots.length)) * 20} /> : <RuledLines count={Math.max(1, Math.floor(totalLines / slots.length))} dashed={dashed} lineHeight={lineHeight} />}</div>
       })}</section>
     })}</div>
@@ -570,7 +574,17 @@ function ShortAnswerContent({
                 const wrappedLineCount = style === 'lines' ? Math.max(widthWrappedCount, cellCount) : 1
                 const finalLinePercent = widthPercent > 300 ? ((widthPercent - 1) % 300) + 1 : 300
                 const firstLinePercent = widthWrappedCount > 1 ? finalLinePercent : widthPercent
-                return <span key={slotIndex} data-question-row={item?.subquestionCount ? no : undefined} data-subquestion-index={item?.subquestionCount ? owningSubIndex : undefined} className={`fill-slot-item slot-style-${style} ${wrappedLineCount > 1 ? 'wrapped-slot-item' : ''}`} style={style === 'lines' ? { width: `${Math.min(firstLinePercent, 300) * 0.29}%` } : undefined}>
+                const isLastBlank = item?.subquestionCount ? blankNumber === blanksInPart - 1 : slotIndex === slotCount - 1
+                const totalScore = item?.subquestionCount
+                  ? item.subquestionScores?.[owningSubIndex] ?? 0
+                  : item?.score ?? questionScore(block, String(no)) ?? 0
+                const blankScore = item?.subquestionCount
+                  ? item.subquestionBlankScores?.[owningSubIndex]?.[blankNumber] ?? totalScore / blanksInPart
+                  : item?.blankScores?.[slotIndex] ?? totalScore / slotCount
+                const manualScore = Math.max(0, fillBlankManualGrading ? blankScore : totalScore)
+                const hasManualRail = Boolean(inlineSlashScoreStyle && (fillBlankManualGrading || isLastBlank))
+                const railWidth = hasManualRail ? (manualScore > 20 ? 280 : (Math.floor(manualScore) + 1 + (allowHalfScore ? 1 : 0)) * 24) + 12 : 0
+                return <span key={slotIndex} data-question-row={item?.subquestionCount ? no : undefined} data-subquestion-index={item?.subquestionCount ? owningSubIndex : undefined} className={`fill-slot-item ${hasManualRail ? 'has-manual-rail' : ''} slot-style-${style} ${wrappedLineCount > 1 ? 'wrapped-slot-item' : ''}`} style={style === 'lines' ? { width: `calc(${Math.min(firstLinePercent, 300) * 0.29}% + ${railWidth}px)`, maxWidth: '100%' } : undefined}>
                   <span
                     className={`${onSlotClick ? 'fill-slot-clickable' : ''} ${activeSlotKey === slotKey ? 'active-slot' : ''} ${wrappedLineCount > 1 ? 'wrapped-slot' : ''}`}
                     role={onSlotClick ? 'button' : undefined}
@@ -587,8 +601,8 @@ function ShortAnswerContent({
                       event.stopPropagation()
                       onSlotClick(slotKey)
                     } : undefined}
-                  ><em>{subIndex >= 0 ? <span data-question-number={no} data-subquestion-index={subIndex}>{slotLabels?.[slotIndex] || formatSubquestionNumber(subIndex + 1, numberStyle)}</span> : slotLabels?.[slotIndex] ?? ''}{slotCount > 1 ? item?.subquestionCount ? subIndex >= 0 ? <small className="question-unit-score">（{item.subquestionScores?.[subIndex] ?? 0}分）</small> : null : slotIndex === 0 ? <QuestionScore block={block} scoreKey={String(no)} /> : null : <QuestionScore block={block} scoreKey={slotKey} />}</em>{circleLabel && <span className="fill-slot-circle-number" aria-hidden="true">{circleLabel}</span>}<span className={`slot-response-cells ${wrappedLineCount > 1 ? 'wrapped-lines' : ''}`}>{Array.from({ length: style === 'lines' ? wrappedLineCount : cellCount }, (_, cellIndex) => <i key={cellIndex} />)}</span>{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${slotKey}题手写分数框`} />}{inlineSlashScoreStyle && <ManualScoreRail
-                    score={Math.max(0, block.questionScores?.[slotKey] ?? (block.score ?? 0) / Math.max(1, scoreKeys(block).length))}
+                  ><em>{subIndex >= 0 ? <span data-question-number={no} data-subquestion-index={subIndex}>{slotLabels?.[slotIndex] || formatSubquestionNumber(subIndex + 1, numberStyle)}</span> : slotLabels?.[slotIndex] ?? ''}{slotCount > 1 ? item?.subquestionCount ? subIndex >= 0 ? <small className="question-unit-score">（{item.subquestionScores?.[subIndex] ?? 0}分）</small> : null : slotIndex === 0 ? <QuestionScore block={block} scoreKey={String(no)} /> : null : <QuestionScore block={block} scoreKey={slotKey} />}</em>{circleLabel && <span className="fill-slot-circle-number" aria-hidden="true">{circleLabel}</span>}<span className={`slot-response-cells ${wrappedLineCount > 1 ? 'wrapped-lines' : ''}`}>{Array.from({ length: style === 'lines' ? wrappedLineCount : cellCount }, (_, cellIndex) => <i key={cellIndex} />)}</span>{showInlineHandwriteScore && <span className="inline-handwrite-score-box" aria-label={`${slotKey}题手写分数框`} />}{inlineSlashScoreStyle && (fillBlankManualGrading || (item?.subquestionCount ? blankNumber === blanksInPart - 1 : slotIndex === slotCount - 1)) && <ManualScoreRail
+                    score={manualScore}
                     mode={inlineSlashScoreStyle} allowHalfScore={allowHalfScore} inline
                   />}{style === 'lines' && onSlotSettingChange ? <span className={`fill-slot-resize-handle ${resizingSlotKey === slotKey ? 'resizing' : ''}`} role="slider" aria-label={`调整第${no}题第${slotNumber}空长度`} aria-valuemin={28} aria-valuemax={900} aria-valuenow={Math.round(setting?.widthPercent ?? 100)} title="左右拖动调整当前空的长度" onPointerDown={(event) => beginSlotResize(event, slotKey, setting?.widthPercent ?? 100)}><i aria-hidden="true">◀▶</i></span> : null}</span>{activeSlotKey === slotKey && onSlotSettingChange ? <span className="inline-slot-editor" role="dialog" aria-label={`第${no}题第${slotNumber}空作答样式`} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
                   <MetisSelect
@@ -701,7 +715,11 @@ function FloatingContentObjects({ objects = [], selectedId, locked, onSelect, on
 
 function ScoreBox({ block, enabled, style = 'handwrite', allowHalfScore = false }: { block: AnswerBlock; enabled?: boolean; style?: ManualScoreStyle; allowHalfScore?: boolean }) {
   if (!enabled) return null
-  const keys = scoreKeys(block)
+  const keys = scoreKeys(block).filter((key) => {
+    if (style === 'handwrite' || block.questionGroupDraft?.type !== 'comprehensive') return true
+    const [number, subquestion] = key.split('.').map(Number)
+    return block.questionGroupDraft.items.find((item) => item.number === number)?.subquestionTypes?.[subquestion - 1] !== 'fill'
+  })
   const fallback = (block.score ?? 0) / Math.max(1, keys.length)
   return <div className={`manual-score-list style-${style}`}>{keys.map((key) => {
     const score = Math.max(0, block.questionScores?.[key] ?? fallback)
@@ -710,7 +728,7 @@ function ScoreBox({ block, enabled, style = 'handwrite', allowHalfScore = false 
   })}</div>
 }
 
-export function AnswerBlockView({ block, subject, layout, seamlessTop = false, seamlessLeft = false, selected, multiSelected = false, locked = false, onSelect, onTitleCommit, onMoveCommit, onResizeCommit, onToggleContent, questionSelection, selectedQuestionNumbers = [], batchSelectionMode = false, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onMergeSelected, mergeToolbarOwner = false, canMergeSelected = false, mergeTooltip = '合并：需选择多个题组', onDeleteBlock, onUndo, onRedo, questionAnswer = false, questionContext, objectiveSortMode = 'number-horizontal-option-horizontal', objectiveMerge = true, subjectiveAnswerStyle = 'lines', subjectiveLineHeight = 16, showHeaderDivider = true, subjectiveManualGrading = false, manualScoreStyle = 'handwrite', allowHalfScore = false, embeddedPart = false, activeMixedPartSelection, activeMixedSelectedQuestionNumbers = [] }: AnswerBlockViewProps) {
+export function AnswerBlockView({ block, subject, layout, seamlessTop = false, seamlessLeft = false, selected, multiSelected = false, locked = false, onSelect, onTitleCommit, onMoveCommit, onResizeCommit, onToggleContent, questionSelection, selectedQuestionNumbers = [], batchSelectionMode = false, onQuestionAction, onUpdateBlock, onInsertAfter, onSplitMerged, onMergeSelected, mergeToolbarOwner = false, canMergeSelected = false, mergeTooltip = '合并：需选择多个题组', onDeleteBlock, onUndo, onRedo, questionAnswer = false, questionContext, objectiveSortMode = 'number-horizontal-option-horizontal', objectiveMerge = true, subjectiveAnswerStyle = 'lines', subjectiveLineHeight = 16, showHeaderDivider = true, subjectiveManualGrading = false, manualScoreStyle = 'handwrite', fillBlankManualGrading = false, allowHalfScore = false, embeddedPart = false, activeMixedPartSelection, activeMixedSelectedQuestionNumbers = [] }: AnswerBlockViewProps) {
   const solutionClickSelection = block.answerVariant === 'solution' && block.questionGroupDraft?.type !== 'comprehensive'
   const [solutionTyping, setSolutionTyping] = useState(false)
   const [hoveredMixedPartId, setHoveredMixedPartId] = useState<string | null>(null)
@@ -1287,6 +1305,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
       label.classList.remove('question-row-batch-selected')
       if (!label.className) label.removeAttribute('class')
     })
+    snapshot?.querySelectorAll('[data-manual-fill-score]').forEach((node) => node.remove())
     const cleanHtml = snapshot?.innerHTML ?? html
     const savedHtml = cleanHtml === defaultBlankAnswerHtml(block, subject) && effectiveSubjectiveStyle === 'blank' ? undefined : cleanHtml
     if (savedHtml !== block.answerRichText || requiredHeight > block.height) {
@@ -1551,6 +1570,31 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
     })
   }, [selected, questionSelection?.number, questionSelection?.subIndex, hoveredQuestion, block, locked, onQuestionAction])
   const blankAnswerHtml = hasEditableBlankStructure ? (block.answerRichText === undefined ? defaultBlankAnswerHtml(block, subject) : syncComprehensiveBlankControls(joinLegacyBlankAnswerRows(block.answerRichText), block, subject)) : (block.answerRichText ?? '')
+  const gradedBlankAnswerHtml = (() => {
+    if (!subjectiveManualGrading || manualScoreStyle === 'handwrite' || block.questionGroupDraft?.type !== 'comprehensive') return blankAnswerHtml
+    const template = document.createElement('template')
+    template.innerHTML = blankAnswerHtml
+    template.content.querySelectorAll('[data-manual-fill-score]').forEach((node) => node.remove())
+    template.content.querySelectorAll<HTMLElement>('[data-answer-preset]').forEach((row) => {
+      const label = row.querySelector<HTMLElement>('[data-subquestion-index]')
+      if (!label) return
+      const number = Number(label.dataset.questionNumber)
+      const subIndex = Number(label.dataset.subquestionIndex)
+      const item = block.questionGroupDraft?.items.find((entry) => entry.number === number)
+      if (item?.subquestionTypes?.[subIndex] !== 'fill') return
+      const blanks = [...row.querySelectorAll<HTMLElement>('[data-blank-key]')]
+      const rail = (score: number) => {
+        const span = document.createElement('span')
+        span.dataset.manualFillScore = 'true'
+        span.contentEditable = 'false'
+        span.innerHTML = renderToStaticMarkup(<ManualScoreRail score={score} mode={manualScoreStyle} allowHalfScore={allowHalfScore} inline />)
+        return span
+      }
+      if (fillBlankManualGrading) blanks.forEach((blank, index) => blank.append(rail(item.subquestionBlankScores?.[subIndex]?.[index] ?? (item.subquestionScores?.[subIndex] ?? 0) / Math.max(1, blanks.length))))
+      if (!fillBlankManualGrading) row.append(rail(item.subquestionScores?.[subIndex] ?? 0))
+    })
+    return template.innerHTML
+  })()
   const hoveredPresetItem = hoveredPreset ? editableQuestionGroup(block).items.find((item) => item.number === hoveredPreset.number) : undefined
   const cannotDeleteHoveredSubquestion = hoveredPreset?.subIndex !== undefined && (hoveredPresetItem?.subquestionCount ?? 0) <= (block.questionGroupDraft?.type === 'comprehensive' ? 2 : 0)
   const hoveredPresetScore = hoveredPreset?.subIndex === undefined ? hoveredPresetItem?.score
@@ -2021,6 +2065,10 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
           {!multiSelected && <>{block.mergedParts?.length && onSplitMerged ? <button type="button" aria-label="分割题组" data-tooltip="分割题组" onClick={(event) => { event.stopPropagation(); onSplitMerged() }}><Scissors size={16} /></button> : null}
           {hasAnswerSettings && <button type="button" aria-label="批量作答设置" data-tooltip="批量作答设置" aria-expanded={settingsPanel === 'answer'} onClick={() => { setActiveSlotKey(null); setSettingsQuestion(null); openAnswerSettings() }}><SlidersHorizontal size={16} /></button>}
           {onInsertAfter && <button type="button" aria-label="插入内容" data-tooltip="插入内容" aria-expanded={settingsPanel === 'insert'} onClick={() => setSettingsPanel('insert')}><Plus size={16} /></button>}
+          {onUpdateBlock && isQuestionBlockKind(block.kind) && !block.mixedGroup && <button type="button" className="bonus-group-action" aria-pressed={block.questionGroupType === 'bonus'} aria-label={block.questionGroupType === 'bonus' ? '取消附加题' : '设为附加题'} data-tooltip={block.questionGroupType === 'bonus' ? '取消附加题' : '设为附加题'} onClick={() => {
+            const groupType = block.questionGroupType === 'bonus' ? 'normal' : 'bonus'
+            onUpdateBlock({ questionGroupType: groupType, questionGroupDraft: block.questionGroupDraft ? { ...block.questionGroupDraft, groupType } : undefined })
+          }}><span className="bonus-group-icon" aria-hidden="true">附</span></button>}
           {onUpdateBlock && <>
             {!structureLocked && onDeleteBlock && <button type="button" className="danger" aria-label="删除题组" data-tooltip="删除题组（可撤销）" onClick={onDeleteBlock}><Trash2 size={16} /></button>}
           </>}
@@ -2199,6 +2247,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
         <button type="button" onClick={() => { onInsertAfter?.('forbidden', undefined, 'after'); setSettingsPanel(null) }}>禁答区</button>
       </div> : null}
       {!embeddedPart && block.kind !== 'forbidden' && !isPlainBlankRegion && <span className="answer-block-heading">
+        {block.questionGroupType === 'bonus' && <small className="bonus-group-label">附加题</small>}
         {editingTitle && onTitleCommit ? (
           <input
             className="block-title-input"
@@ -2252,11 +2301,11 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
           const editingPart = activePart || Boolean(block.mixedGroup && !locked && hoveredMixedPartId === part.id)
           return <section key={part.id} className={`merged-subjective-part${block.mixedGroup && !locked ? ' mixed-part-edit-target' : ''}${activePart ? ' mixed-part-selected' : ''}`} data-part-id={part.id} onMouseEnter={block.mixedGroup && !locked ? () => setHoveredMixedPartId(part.id) : undefined} onMouseLeave={block.mixedGroup && !locked ? () => setHoveredMixedPartId((current) => current === part.id ? null : current) : undefined} onPointerDown={block.mixedGroup ? (event) => event.stopPropagation() : undefined} onClick={block.mixedGroup && !locked ? (event) => { event.stopPropagation(); if (!activePart) onQuestionAction?.(questionNumbers(part.range)[0], `mixed-part-select:${part.id}`) } : undefined}>
             {block.mixedGroup && !locked && <span className="mixed-part-edit-hint" aria-hidden="true">{part.title} · 点击编辑</span>}
-            {editingPart && <AnswerBlockView block={part} subject={subject} layout={{ x: 0, y: 0, width: 100 }} selected={activePart} locked={locked} onSelect={() => onQuestionAction?.(questionNumbers(part.range)[0], `mixed-part-select:${part.id}`)} questionSelection={activePart ? activeMixedPartSelection : undefined} selectedQuestionNumbers={activePart ? activeMixedSelectedQuestionNumbers : []} batchSelectionMode={batchSelectionMode} onQuestionAction={(number, action, value, subIndex) => onQuestionAction?.(number, `mixed-part-action:${part.id}:${action}`, value, subIndex)} onUpdateBlock={(patch) => { const parts = mergedQuestionParts.map((source) => source.id === part.id ? { ...source, ...patch } : source); onUpdateBlock?.({ mergedParts: parts, height: block.height + ((patch.height ?? part.height) - part.height), score: parts.reduce((sum, source) => sum + (source.score ?? 0), 0) }) }} onToggleContent={(element) => { const patch: Partial<AnswerBlock> = element === 'image' || element === 'table' ? { floatingObjects: [...(part.floatingObjects ?? []), element === 'table' ? { id: `table-${Date.now()}`, kind: 'table', x: 28, y: 42, width: 44, height: 92, rows: 3, columns: 4, squareCells: false, cells: Array(12).fill('') } : { id: `image-${Date.now()}`, kind: 'image', x: 32, y: 42, width: 36, height: 88 }] } : { contentElements: (part.contentElements ?? []).includes(element) ? (part.contentElements ?? []).filter((item) => item !== element) : [...(part.contentElements ?? []), element] }; const parts = mergedQuestionParts.map((source) => source.id === part.id ? { ...source, ...patch } : source); onUpdateBlock?.({ mergedParts: parts }) }} onUndo={onUndo} onRedo={onRedo} questionAnswer={questionAnswer} objectiveSortMode={objectiveSortMode} objectiveMerge={objectiveMerge} subjectiveAnswerStyle={subjectiveAnswerStyle} subjectiveLineHeight={subjectiveLineHeight} showHeaderDivider={showHeaderDivider} subjectiveManualGrading={subjectiveManualGrading} manualScoreStyle={manualScoreStyle} allowHalfScore={allowHalfScore} embeddedPart />}
+            {editingPart && <AnswerBlockView block={part} subject={subject} layout={{ x: 0, y: 0, width: 100 }} selected={activePart} locked={locked} onSelect={() => onQuestionAction?.(questionNumbers(part.range)[0], `mixed-part-select:${part.id}`)} questionSelection={activePart ? activeMixedPartSelection : undefined} selectedQuestionNumbers={activePart ? activeMixedSelectedQuestionNumbers : []} batchSelectionMode={batchSelectionMode} onQuestionAction={(number, action, value, subIndex) => onQuestionAction?.(number, `mixed-part-action:${part.id}:${action}`, value, subIndex)} onUpdateBlock={(patch) => { const parts = mergedQuestionParts.map((source) => source.id === part.id ? { ...source, ...patch } : source); onUpdateBlock?.({ mergedParts: parts, height: block.height + ((patch.height ?? part.height) - part.height), score: parts.reduce((sum, source) => sum + (source.score ?? 0), 0) }) }} onToggleContent={(element) => { const patch: Partial<AnswerBlock> = element === 'image' || element === 'table' ? { floatingObjects: [...(part.floatingObjects ?? []), element === 'table' ? { id: `table-${Date.now()}`, kind: 'table', x: 28, y: 42, width: 44, height: 92, rows: 3, columns: 4, squareCells: false, cells: Array(12).fill('') } : { id: `image-${Date.now()}`, kind: 'image', x: 32, y: 42, width: 36, height: 88 }] } : { contentElements: (part.contentElements ?? []).includes(element) ? (part.contentElements ?? []).filter((item) => item !== element) : [...(part.contentElements ?? []), element] }; const parts = mergedQuestionParts.map((source) => source.id === part.id ? { ...source, ...patch } : source); onUpdateBlock?.({ mergedParts: parts }) }} onUndo={onUndo} onRedo={onRedo} questionAnswer={questionAnswer} objectiveSortMode={objectiveSortMode} objectiveMerge={objectiveMerge} subjectiveAnswerStyle={subjectiveAnswerStyle} subjectiveLineHeight={subjectiveLineHeight} showHeaderDivider={showHeaderDivider} subjectiveManualGrading={subjectiveManualGrading} manualScoreStyle={manualScoreStyle} fillBlankManualGrading={fillBlankManualGrading} allowHalfScore={allowHalfScore} embeddedPart />}
             {!editingPart && <>
             {part.kind === 'objective' && <ObjectiveGrid block={part} subject={subject} sortMode={objectiveSortMode} merged={objectiveMerge} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} />}
-            {part.kind === 'mixed' && <div className="mixed-area"><ObjectiveGrid block={part} subject={subject} compact sortMode={objectiveSortMode} merged={objectiveMerge} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} /><ShortAnswerContent block={{ ...part, responseStyle: partStyle }} subject={subject} fillModule={partStyle === 'lines'} lineHeight={subjectiveLineHeight} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} /></div>}
-            {part.kind === 'short-answer' && <ShortAnswerContent block={{ ...part, responseStyle: partStyle }} subject={subject} fillModule={partStyle === 'lines'} lineHeight={subjectiveLineHeight} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} />}
+            {part.kind === 'mixed' && <div className="mixed-area"><ObjectiveGrid block={part} subject={subject} compact sortMode={objectiveSortMode} merged={objectiveMerge} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} /><ShortAnswerContent block={{ ...part, responseStyle: partStyle }} subject={subject} inlineSlashScoreStyle={subjectiveManualGrading && (part.answerVariant === 'fill' || part.questionGroupDraft?.type === 'comprehensive') && manualScoreStyle !== 'handwrite' ? manualScoreStyle : undefined} fillBlankManualGrading={fillBlankManualGrading} allowHalfScore={allowHalfScore} fillModule={partStyle === 'lines'} lineHeight={subjectiveLineHeight} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} /></div>}
+            {part.kind === 'short-answer' && <ShortAnswerContent block={{ ...part, responseStyle: partStyle }} subject={subject} inlineSlashScoreStyle={subjectiveManualGrading && (part.answerVariant === 'fill' || part.questionGroupDraft?.type === 'comprehensive') && manualScoreStyle !== 'handwrite' ? manualScoreStyle : undefined} fillBlankManualGrading={fillBlankManualGrading} allowHalfScore={allowHalfScore} fillModule={partStyle === 'lines'} lineHeight={subjectiveLineHeight} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(part, number, value) : undefined} />}
             {part.kind === 'essay' && <div className="essay-area merged-essay-area" data-question-row={questionNumbers(part.range)[0]}>
               {questionNumbers(part.range).map((number, index) => <div key={number} className="subjective-question-label" data-question-row={number}>
                 <b data-question-number={number}><QuestionPrefix value={part.questionPrefixes?.[String(number)]} number={number} numberText={`${number}.`} onCommit={onUpdateBlock && !locked ? (questionNumber, value) => updateQuestionPrefix(part, questionNumber, value) : undefined} /></b><QuestionScore block={part} scoreKey={String(number)} />
@@ -2272,7 +2321,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
           </section>
         })}
       </div>}
-      {!mergedQuestionParts && block.kind === 'short-answer' && <ShortAnswerContent block={{ ...block, responseStyle: effectiveSubjectiveStyle }} subject={subject} fillModule={effectiveSubjectiveStyle === 'lines'} lineHeight={subjectiveLineHeight} activeSlotKey={activeSlotKey} onSlotClick={isFillAnswerBlock ? openSlotSettings : undefined} onSlotSettingChange={isFillAnswerBlock ? updateSlotSetting : undefined} showInlineHandwriteScore={subjectiveManualGrading && manualScoreStyle === 'handwrite' && (isFillAnswerBlock || effectiveSubjectiveStyle === 'lines')} inlineSlashScoreStyle={isFillAnswerBlock && subjectiveManualGrading && manualScoreStyle !== 'handwrite' ? manualScoreStyle : undefined} allowHalfScore={allowHalfScore} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(block, number, value) : undefined} />}
+      {!mergedQuestionParts && block.kind === 'short-answer' && <ShortAnswerContent block={{ ...block, responseStyle: effectiveSubjectiveStyle }} subject={subject} fillModule={effectiveSubjectiveStyle === 'lines'} lineHeight={subjectiveLineHeight} activeSlotKey={activeSlotKey} onSlotClick={isFillAnswerBlock ? openSlotSettings : undefined} onSlotSettingChange={isFillAnswerBlock ? updateSlotSetting : undefined} showInlineHandwriteScore={subjectiveManualGrading && manualScoreStyle === 'handwrite' && (isFillAnswerBlock || effectiveSubjectiveStyle === 'lines')} inlineSlashScoreStyle={(isFillAnswerBlock || block.questionGroupDraft?.type === 'comprehensive') && subjectiveManualGrading && manualScoreStyle !== 'handwrite' ? manualScoreStyle : undefined} fillBlankManualGrading={fillBlankManualGrading} allowHalfScore={allowHalfScore} onPrefixChange={onUpdateBlock && !locked ? (number, value) => updateQuestionPrefix(block, number, value) : undefined} />}
       {!mergedQuestionParts && block.kind === 'mixed' && (
         <div className="mixed-area">
           {(() => {
@@ -2433,7 +2482,7 @@ export function AnswerBlockView({ block, subject, layout, seamlessTop = false, s
         // Keep the browser-owned DOM and selection untouched while typing.
         // Persisting on every keystroke causes React to replace innerHTML and
         // moves the caret back to the beginning of the answer area.
-      } : undefined} onBlur={selected || effectiveSubjectiveStyle === 'blank' ? () => { selectedBlankRef.current = null; commitAnswerRichText(); setSolutionTyping(false) } : undefined} dangerouslySetInnerHTML={{ __html: blankAnswerHtml }} />}
+      } : undefined} onBlur={selected || effectiveSubjectiveStyle === 'blank' ? () => { selectedBlankRef.current = null; commitAnswerRichText(); setSolutionTyping(false) } : undefined} dangerouslySetInnerHTML={{ __html: gradedBlankAnswerHtml }} />}
       {editingBlankPrefix && <span className="question-prefix-overlay" style={{ top: editingBlankPrefix.top, left: editingBlankPrefix.left }} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}><input autoFocus aria-label={`第${editingBlankPrefix.number}题题号前文字`} value={editingBlankPrefix.value} style={{ width: `${Math.max(40, Math.min(240, (editingBlankPrefix.value.length + 2) * 9))}px` }} onChange={(event) => setEditingBlankPrefix((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => { updateQuestionPrefix(block, editingBlankPrefix.number, editingBlankPrefix.value.trim()); setEditingBlankPrefix(null) }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} /><b>{editingBlankPrefix.number}.</b></span>}
       {activeComprehensiveBlank && !locked && block.questionGroupDraft?.type === 'comprehensive' && <div className="comprehensive-blank-editor" style={{ top: activeComprehensiveBlank.top, left: activeComprehensiveBlank.left }} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
         <span>第{activeComprehensiveBlank.number}题（{activeComprehensiveBlank.subIndex + 1}）第{activeComprehensiveBlank.blankIndex + 1}空</span>

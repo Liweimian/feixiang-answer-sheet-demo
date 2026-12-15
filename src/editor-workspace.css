@@ -1760,3 +1760,24 @@
 .editor-more-actions { position: relative; flex-shrink: 0; }
 .editor-more-actions .record-more-menu { width: 184px; z-index: 100; }
 .editor-more-actions .record-more-menu button:disabled { opacity: .5; cursor: wait; }
+
+.block-module-tools .bonus-group-action { font-weight: 600; }
+.bonus-group-icon { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; border: 1.4px solid currentColor; border-radius: 50%; font-size: 11px; line-height: 1; font-weight: 600; }
+.block-module-tools .bonus-group-action[aria-pressed="true"] { color: #5644c4; background: #e8e0fb; border-radius: 6px; }
+.bonus-group-label { color: #5644c4; font-size: 12px; font-weight: 600; white-space: nowrap; }
+@media print { .bonus-group-label { color: #000; } }
+
+.fill-slot-item .inline-score-rail { flex-shrink: 0; }
+.fill-total-manual-score { display: inline-flex; align-items: center; margin-left: 8px; }
+.answer-preset-blank [data-manual-fill-score] { display: inline-flex; vertical-align: middle; margin-left: 5px; }
+[data-answer-preset] > [data-manual-fill-score] { display: inline-flex; vertical-align: middle; margin-left: 8px; }
+.comprehensive-graded-blank { display: inline-flex; align-items: center; gap: 5px; }
+.comprehensive-fill-blanks .comprehensive-graded-blank > i { display: inline-block; width: 70px; border-bottom: 1px solid #98a3b8; }
+.visual-grading-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; white-space: nowrap; font-size: 11px; }
+.visual-grading-options label { margin: 0; font-size: 11px; }
+
+.short-answer-slot-row > .fill-slot-item.has-manual-rail { flex-shrink: 0; box-sizing: border-box; }
+.short-answer-slot-row .fill-slot-item.has-manual-rail > .fill-slot-clickable { flex-wrap: wrap; row-gap: 5px; }
+.short-answer-slot-row .fill-slot-item.has-manual-rail .slot-response-cells { min-width: 48px; }
+.answer-preset-fill-blanks { flex-wrap: wrap; }
+.answer-preset-fill-blanks .answer-preset-blank:has([data-manual-fill-score]) { width: auto !important; max-width: 100%; flex-wrap: wrap; gap: 5px; }
