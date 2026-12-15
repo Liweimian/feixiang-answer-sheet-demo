@@ -476,6 +476,7 @@ function ShortAnswerContent({
   const [slotResizePreview, setSlotResizePreview] = useState<{ slotKey: string; widthPercent: number } | null>(null)
   const count = block.lineCount ?? 4
   const numbers = questionNumbers(block.range)
+  const gradingItems = editableQuestionGroup(block).items
   const dashed = block.lineStyle === 'dashed'
   const beginSlotResize = (event: React.PointerEvent<HTMLSpanElement>, slotKey: string, initialWidthPercent: number) => {
     if (!onSlotSettingChange) return
@@ -520,7 +521,7 @@ function ShortAnswerContent({
   }
   if ((block.answerVariant === 'solution' || block.questionGroupDraft?.type === 'comprehensive') && numbers.length > 0) {
     return <div className="solution-question-groups" style={{ paddingTop: block.responseStyle === 'blank' ? `${(block.leadingBlankLines ?? 0) * lineHeight}px` : undefined }}>{numbers.map((no, questionIndex) => {
-      const item = block.questionGroupDraft?.items.find((entry) => entry.number === no)
+      const item = gradingItems.find((entry) => entry.number === no)
       const questionStyle = block.questionResponseStyles?.[String(no)] ?? block.responseStyle
       const subCount = block.answerSlotCounts?.[questionIndex] ?? 0
       const totalLines = block.questionLineCounts?.[String(no)] ?? Math.max(2, Math.floor(count / Math.max(1, numbers.length)))
@@ -548,7 +549,7 @@ function ShortAnswerContent({
           const slotNumbers = block.answerSlotNumbers?.[questionIndex] ?? Array.from({ length: slotCount }, (_, index) => index + 1)
           const slotLabels = block.answerSlotLabels?.[questionIndex]
           const numberStyle = block.answerSlotNumberStyles?.[questionIndex] ?? 'paren'
-          const item = block.questionGroupDraft?.items.find((entry) => entry.number === no)
+          const item = gradingItems.find((entry) => entry.number === no)
           const subquestionStarts = (item?.subquestionBlankCounts ?? []).map((_, index, counts) => counts.slice(0, index).reduce((sum, count) => sum + count, 0))
           return (
             <div key={no} className="short-answer-slot-row" data-question-row={no} style={{ paddingLeft: `${32 + (block.questionPrefixes?.[String(no)]?.length ?? 0) * 9}px` }}>
